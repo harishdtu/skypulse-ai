@@ -3,7 +3,7 @@
 
 A person changes their mind while a model is still deciding where to click. Which command wins? SkyPulse keeps observing a Windows workspace during inference, invalidates superseded plans and checks the pixels again at dispatch. Every lab action passes a final revision, focus, identity, geometry and pixel check. A separate opt-in Windows smoke test targets a fresh Notepad document.
 
-**96 offline tests · 90/90 stale challenges handled per architecture · 330 verified action tasks per arm.** The new Windows replay measured 43.945 vs 43.467 ms median dispatch. Repeated synthetic clicks used 33.3% fewer requests. Human voice latency and Gemini inference remain unverified.
+**106 offline tests · 90/90 stale challenges handled per architecture · 330 verified action tasks per arm.** The new Windows replay measured 43.945 vs 43.467 ms median dispatch. Repeated synthetic clicks used 33.3% fewer requests. Human voice latency and Gemini inference remain unverified.
 
 [Audit comparison](docs/REGRESSION_COMPARISON.md) · [Guided validation](docs/LIVE_VALIDATION.md) · [Submission](docs/SUBMISSION.md)
 

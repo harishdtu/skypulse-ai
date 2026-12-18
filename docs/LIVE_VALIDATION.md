@@ -9,9 +9,34 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-final.ps1 human
 
 ## D · human voice with local mock
 
-Wait for Hold to talk. Hold while speaking each displayed phrase and release after finishing. Wait for the prompt to advance. On task seven click Arm replacement, wait for the request number, then immediately speak the replacement during the two-second mock delay. Stop comes last. If an earlier misrecognition stops the app, press Start. Select another input with -Mic followed by its numeric device ID. Keep the window foreground. Close it when the summary appears.
+Keep the panel foreground. Check the displayed device and dBFS meter while speaking. Select a device with -Mic 1 or another index from .venv/Scripts/python -m sounddevice. Human mode uses 16 kHz mono PCM16 and a fixed Vosk grammar shared by all trials, including unknown and distractor phrases. It never narrows the grammar to the current target. This is constrained command recognition. Do not compare it directly with unrestricted dictation.
 
-Each session writes ignored live-<number>/rows.csv, rows.json and summary.json. Review failures, exact normalized phrase match rate and successful timing sample counts. Task success compares actual receipts, status and scroll direction. For the interruption, a model call must have been active and cancelled. Recognition is exact utterance match, not word error rate. A missed activation with no loud block requires another attempt. Report this limitation with results.
+US English is the default. For Indian English install the [official lightweight model](https://alphacephei.com/vosk/models) once if missing.
+
+```powershell
+curl.exe -fL https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip -o .venv/indian-model.zip
+Expand-Archive .venv/indian-model.zip .venv
+powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-final.ps1 human -Mic 1 -Accent in
+```
+
+**Practice first.** Wait for the microphone to be ready, hold the button, say “click the green button”, then release. This practice step cannot dispatch actions and is excluded from measurements. Repeat until recognized. If the level stays flat while speaking, check hardware mute, Windows microphone permissions and the selected input. If CLIP appears, reduce gain. Try the other model if needed. Only click Begin 10 trials after the practice phrase matches.
+
+**Measured prompts** — say the first command again. Hold once per prompt, release after the last word and wait for the next prompt. On task seven click Arm replacement once and press Hold as soon as the request is active. If the two-second window expires the replacement will count as a failure. If the agent stops early, click Start to continue. Wait for Finished after task ten.
+
+1. click the green button
+2. click the blue button
+3. scroll down
+4. scroll up
+5. type hello
+6. click next and type hello
+7. actually click green instead
+8. click the leftmost button
+9. click the button
+10. stop
+
+The ignored live-number directory contains rows.csv, rows.json, summary.json and a local comparison.csv with expected, decoded and normalized commands. No audio is saved. Keep this directory private. A completed run always has ten rows including silent or failed attempts. Closing early records remaining slots separately in incomplete.json. Never count those as human attempts. The stop and clarification tasks have no action latency. Only correct tasks contribute to latency percentiles. observed_dispatches also counts failed actions. Timings remain null where the corresponding event was absent. Normalization handles case, spacing, punctuation and the Indian model's “left most” spelling. The multi-step “and” connector is converted only for execution. Receipt count, order, revision, verification and scroll direction must match. Task seven additionally checks cancellation of the active request.
+
+Press starts buffering independently of voice activity. Three prior blocks and about 200–250 ms after release protect word boundaries. Internal decoder endpoints are combined until release. RMS is used to locate speech boundaries rather than to discard quiet PTT blocks. Cancellation latency starts at press. Keep the window focused and use only the displayed phrases.
 
 Onset and end use the first and last voiced 50 ms blocks. ADC timing uses the device clock offset if available. On the tested default Windows driver both clocks were zero, so the fallback uses callback arrival minus block duration and marks the clock as callback estimate. Device buffering remains unmeasured. Final, commit, cancellation and dispatch are monotonic process times. End to verified includes all steps. Only final transcripts authorize action. A microphone probe and synthesized speech cannot establish human performance.
 

@@ -1,7 +1,10 @@
 import asyncio
 import json
+import math
 import queue
 from array import array
+from collections import deque
+from pathlib import Path
 from time import monotonic
 from typing import Protocol
 
@@ -18,26 +21,72 @@ class STT(Protocol):
 
 
 class Vosk:
-    def __init__(self, path):
+    def __init__(self, path, grammar=None):
         import vosk
 
         vosk.SetLogLevel(-1)
-        self.r = vosk.KaldiRecognizer(vosk.Model(path), 16000)
+        model = vosk.Model(path)
+        self.r = (
+            vosk.KaldiRecognizer(model, 16000, json.dumps(grammar))
+            if grammar
+            else vosk.KaldiRecognizer(model, 16000)
+        )
+        self.parts: list[str] = []
+
+    def push(self, data, finish):
+        # A decoder endpoint inside a press is a segment, not a committed intent.
+        segment, ended = self.feed(data, False)
+        if ended and segment:
+            self.parts.append(segment)
+        if finish:
+            tail, _ = self.feed(b"", True)
+            result = " ".join([*self.parts, tail]).strip()
+            self.parts.clear()
+            return result, True
+        return " ".join([*self.parts, "" if ended else segment]).strip(), False
 
     def feed(self, data, finish):
         if finish:
             return json.loads(self.r.FinalResult())["text"], True
         if self.r.AcceptWaveform(data):
             return json.loads(self.r.Result())["text"], True
-        return json.loads(self.r.PartialResult())["partial"], False
+        return json.loads(self.r.PartialResult()).get("partial", ""), False
+
+
+def normalize(text):
+    return " ".join(text.lower().strip(" .!?").replace(",", " ").split()).replace(
+        "left most button", "leftmost button"
+    )
+
+
+def levels(data):
+    samples = array("h", data)
+    rms = math.sqrt(sum(x * x for x in samples) / len(samples))
+    return rms, max(map(abs, samples)), sum(abs(x) >= 32767 for x in samples)
 
 
 class Speech:
     def __init__(self, e):
         self.e = e
         self.held = False
+        self.grammar: list[str] | None = None
+        self.practice = False
+        self.practice_ok = False
+        self.busy = False
+        self.device = "loading"
+        self.pressed_at: float | None = None
+        self.release_at: float | None = None
+        self.rms = self.peak = self.clips = 0.0
+        self.last_peak = 0
+        self.spoken = False
+        self.final_version = -1
+        self.active_cancelled = 0
+        self.receipts = 0
+        self.recording = False
+        self.problem = ""
         self.uid = 0
         self.final_id = 0
+        self.raw_final = ""
         self.final_text = ""
         self.noise = 80.0
         self.active_call = False
@@ -46,7 +95,24 @@ class Speech:
         self.v = -1
         self.t: dict[str, float] = {}
 
+    def press(self):
+        if self.busy or not self.e.enabled or self.state != "hold to talk":
+            return
+        self.press_version = self.e.version
+        self.held = self.busy = True
+        self.pressed_at = monotonic()
+        self.release_at = None
+        self.last_peak = 0
+        self.problem = ""
+
+    def release(self):
+        if self.held:
+            self.release_at = monotonic()
+        self.held = False
+
     def begin(self, at):
+        self.receipts = getattr(self.e.d, "received", 0)
+        self.active_cancelled = self.e.count["cancelled"]
         self.uid += 1
         self.active_call = self.e.request is not None
         self.e.invalidate()
@@ -63,12 +129,77 @@ class Speech:
             self.t["final"] = monotonic()
             self.e.status = "ready"
             self.final_id = self.uid
-            self.final_text = text
-            self.e.submit(text.replace("next and type ", "next then type "), self.t)
+            self.raw_final = text
+            self.final_text = normalize(text)
+            if self.practice:
+                self.practice_ok = (
+                    self.final_text == "click the green button" and not self.problem
+                )
+            elif (
+                self.final_text and "[unk]" not in self.final_text and not self.problem
+            ):
+                self.e.submit(
+                    self.final_text.replace("next and type ", "next then type "), self.t
+                )
+            else:
+                self.e.status = self.problem or (
+                    "unrecognized" if self.final_text else "no speech"
+                )
+                self.e.times = dict(self.t)
+                self.e.stages.clear()
+            self.final_version = self.e.version
+            self.busy = False
             self.v = -1
         elif text:
             self.t.setdefault("partial", monotonic())
             self.e.partial = text
+
+    async def push_block(self, stt, at, data, history):
+        if not self.recording:
+            if self.pressed_at is None or at + 0.05 < self.pressed_at:
+                history.append(data)
+                return
+            if not self.e.enabled or self.press_version != self.e.version:
+                self.held = self.busy = False
+                self.pressed_at = None
+                history.clear()
+                return
+            self.begin(self.pressed_at)
+            self.t["press"] = self.pressed_at
+            self.spoken = False
+            self.recording = True
+            self.pressed_at = None
+            data = b"".join(history) + data
+            history.clear()
+        if self.rms > max(20, min(500, self.noise * 2.5)):
+            if not self.spoken:
+                self.t["speech_start"] = at
+            self.spoken = True
+            self.t["speech_end"] = at + 0.05
+        self.last_peak = max(self.last_peak, int(self.peak))
+        self.t["peak"] = self.last_peak
+        self.t["clipped"] = self.t.get("clipped", 0) + self.clips
+        expired = at - self.t["speech_start"] > 12
+        finish = (
+            expired
+            or self.v != self.e.version
+            or (self.release_at is not None and at >= self.release_at + 0.2)
+        )
+        started = monotonic()
+        text, final = await asyncio.to_thread(stt.push, data, finish)
+        self.t["audio_seconds"] = self.t.get("audio_seconds", 0) + (
+            monotonic() - started
+        )
+        if final:
+            self.recording = self.busy = self.held = False
+            if expired:
+                self.problem = "hold timeout"
+            if not self.spoken:
+                self.t.pop("speech_start", None)
+                self.t.pop("speech_end", None)
+                if self.last_peak < 20:
+                    self.problem = "no signal"
+        self.transcript(text, final)
 
     async def stream(self, path, mic, ptt, probe=False):
         import sounddevice as sd
@@ -102,12 +233,20 @@ class Speech:
                 loop.call_soon_threadsafe(ready.set)
 
         self.state = "loading"
-        stt: STT = await asyncio.to_thread(Vosk, path)
+
+        self.model_name = Path(path).name
+        stt = await asyncio.to_thread(Vosk, path, self.grammar)
+        history: deque[bytes] = deque(maxlen=3)
+        device = sd.default.device[0] if mic is None else mic
+        sd.check_input_settings(
+            device=device, channels=1, dtype="int16", samplerate=16000
+        )
+        self.device = f"{device} {sd.query_devices(device)['name']}"
         with sd.RawInputStream(
             samplerate=16000,
             channels=1,
             dtype="int16",
-            device=mic,
+            device=device,
             blocksize=800,
             callback=callback,
         ):
@@ -118,18 +257,25 @@ class Speech:
                     raise RuntimeError("overrun")
                 if q.empty():
                     ready.clear()
-                    await asyncio.wait_for(ready.wait(), 2)
+                    if q.empty():
+                        await asyncio.wait_for(ready.wait(), 2)
                     continue
                 at, data, held, v, enabled = q.get_nowait()
                 if probe:
                     assert len(data) == 1600
                     await asyncio.to_thread(stt.feed, data, False)
                     return
-                rms = (sum(x * x for x in array("h", data)) / 800) ** 0.5
+                self.rms, self.peak, self.clips = levels(data)
+                rms = self.rms
+                if ptt:
+                    if not self.busy:
+                        self.noise = 0.95 * self.noise + 0.05 * min(rms, 250)
+                    await self.push_block(stt, at, data, history)
+                    continue
                 loud = rms > max(160, self.noise * 3)
                 if not active and not loud:
                     self.noise = 0.95 * self.noise + 0.05 * rms
-                speaking = (held and (active or loud)) if ptt else loud
+                speaking = loud
                 if (
                     not active
                     and enabled
@@ -143,8 +289,7 @@ class Speech:
                     if loud and speaking:
                         self.t["speech_end"] = at + 0.05
                     finish = (
-                        (ptt and not held)
-                        or (not ptt and at - self.t["speech_end"] > 0.65)
+                        at - self.t["speech_end"] > 0.65
                         or at - self.t["speech_start"] > 12
                         or self.v != self.e.version
                     )
@@ -160,6 +305,10 @@ class Speech:
         try:
             await self.stream(*args)
         except Exception as exc:
+            if self.busy and self.recording and self.v == self.e.version:
+                self.problem = "audio failure"
+                self.transcript("", True)
+            self.held = self.busy = False
             if self.v == self.e.version:
                 self.e.pause()
             self.state = f"{type(exc).__name__} • use text"

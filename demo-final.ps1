@@ -2,12 +2,14 @@ param(
  [ValidateSet("offline","voice","human","live","visual","external","bench","check","smoke")]
  [string]$Mode="offline",
  [int]$Budget=0,
- [int]$Mic=-1
+ [int]$Mic=-1,
+ [ValidateSet('us','in')][string]$Accent='us'
 )
 $ErrorActionPreference="Stop"
 Set-Location $PSScriptRoot
 $python=".\.venv\Scripts\python.exe"
 $model=".venv/vosk-model-small-en-us-0.15"
+if ($Accent -eq "in") {$model=".venv/vosk-model-small-en-in-0.4"}
 if (!(Test-Path $python)) {throw "Create .venv with Python 3.13 first. See README."}
 & $python -c "import tkinter,PIL,aiohttp,sounddevice,vosk,skypulse"
 if ($LASTEXITCODE) {throw "Install requirements-win.txt first."}

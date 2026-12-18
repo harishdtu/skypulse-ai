@@ -9,6 +9,6 @@ Harish Vasamsetti · Delhi Technological University
 
 Suggested message
 
-Hi Scogo AI team, I’m Harish Vasamsetti from Delhi Technological University. I built SkyPulse AI to test how a computer-use agent can safely change course while inference is pending. The repository includes the Windows demo, 96 automated tests and reproducible comparisons. The optimized agent handled all 90 stale-target challenges in the offline replay. I’ve separated synthetic performance from live validation. I’d welcome your feedback.
+Hi Scogo AI team, I’m Harish Vasamsetti from Delhi Technological University. I built SkyPulse AI to test how a computer-use agent can safely change course while inference is pending. The repository includes the Windows demo, 106 automated tests and reproducible comparisons. The optimized agent handled all 90 stale-target challenges in the offline replay. I’ve separated synthetic performance from live validation. I’d welcome your feedback.
 
 https://github.com/harishdtu/skypulse-ai

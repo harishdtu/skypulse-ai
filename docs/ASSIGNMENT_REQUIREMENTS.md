@@ -35,7 +35,7 @@ Candidate Harish Vasamsetti, Delhi Technological University. The workspace conta
 |Interruption and stale rejection|PASS|Queue cancellation and ignored-cancellation tests, 90/90 stale challenges per arm|
 |Benchmarks generated|PASS|Raw CSV and JSON, summary, SVG and report from measured runs|
 |Meaningful aggregate P95 improvement|FAIL|1.88% paired gain misses the 20% goal. Cross-run P95 regressed|
-|Offline tests|PASS|96 passed locally on Python 3.13.3|
+|Offline tests|PASS|106 passed locally on Python 3.13.3|
 |Lint and format|PASS|ruff check and ruff format --check|
 |Type checking|PASS|mypy skypulse, eleven source files|
 |Secret hygiene|PASS|Reviewed staged file list, credential patterns and ignored environment. No known credentials|

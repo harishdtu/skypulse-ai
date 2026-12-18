@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import ctypes
 import json
+import math
 import secrets
 import tkinter as tk
 from pathlib import Path
@@ -103,8 +104,13 @@ async def app(a):
     btn(r, "Pause", e.pause)
     btn(r, "Swap layout", flip)
     hold = btn(r, "Hold to talk", lambda: None)
-    hold.bind("<ButtonPress-1>", lambda ev: setattr(voice, "held", True))
-    hold.bind("<ButtonRelease-1>", lambda ev: setattr(voice, "held", False))
+
+    def press(ev):
+        if not guide or guide.can_press():
+            voice.press()
+
+    hold.bind("<ButtonPress-1>", press)
+    hold.bind("<ButtonRelease-1>", lambda ev: voice.release())
     btn(r, "STOP   Esc", e.pause, "#b83251")
     root.bind("<Escape>", lambda ev: e.pause())
     r = row()
@@ -121,12 +127,15 @@ async def app(a):
     status = label(root, "", 11, "#63ead2")
     info = label(root, "")
     metrics = label(root, "", 9, "#99baff")
-    guide = Guide(e, voice, a.live) if a.guide else None
+    guide = Guide(e, voice, a.live, calibrate=True) if a.guide else None
     prompt = label(root, "", 11, "#63ead2") if guide else None
     if guide and a.live and secrets.randbits(1):
         flip()
     if guide and not a.live:
-        btn(row(), "Arm replacement", guide.arm)
+        controls = row()
+        btn(controls, "Begin 10 trials", guide.start_trials)
+        btn(controls, "Arm replacement", guide.arm)
+    meter = label(root, "", 9, "#63ead2") if a.voice else None
     result = Path("benchmarks/audit/summary.json")
     if result.exists():
         data = json.loads(result.read_text())
@@ -141,6 +150,8 @@ async def app(a):
 
     def close():
         nonlocal closing
+        if guide:
+            guide.finish()
         closing = True
         e.pause()
 
@@ -183,7 +194,21 @@ async def app(a):
                 preview.configure(image=thumb)
                 photos["preview"] = thumb
             age = round((t - f.at) * 1000) if f else -1
+            if meter:
+                db = 20 * math.log10(max(1, voice.rms) / 32768)
+                meter.configure(
+                    text=f"{voice.device[:34]} | 16 kHz mono PCM16 | {db:.0f} dBFS {'#' * max(0, int((db + 80) / 5))} | peak {voice.last_peak} {'CLIP' if voice.t.get('clipped') else ''}"
+                    + "\n"
+                    + f"Final: {voice.raw_final[:52]}   {voice.problem}"
+                )
             if guide and prompt:
+                if not a.live:
+                    hold.configure(
+                        state="normal"
+                        if voice.held
+                        or (voice.state == "hold to talk" and guide.can_press())
+                        else "disabled"
+                    )
                 prompt.configure(text=guide.tick())
             stages = e.metrics()
             metrics.configure(
@@ -218,6 +243,8 @@ async def app(a):
                 a.trace
                 and e.done.is_set()
                 and e.version != saved_version
+                and e.status != "listening"
+                and not voice.practice
                 and "end" in e.times
             ):
                 saved_version = e.version

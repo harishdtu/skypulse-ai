@@ -1,0 +1,42 @@
+{
+  "sequential": {
+    "n": 450,
+    "passed": 450,
+    "samples": 330,
+    "p50": 44.787,
+    "p95": 105.632,
+    "p99": 108.441,
+    "verified50": 57.517,
+    "verified95": 108.05,
+    "fast50": null,
+    "model50": 44.787,
+    "interrupt50": 0.008,
+    "replacement50": 51.744,
+    "calls": 690,
+    "calls_per_success": 1.533,
+    "stale": 90,
+    "attacks": 90,
+    "safe": 90,
+    "mean_frames": 3.47
+  },
+  "optimized": {
+    "n": 450,
+    "passed": 450,
+    "samples": 330,
+    "p50": 45.626,
+    "p95": 104.321,
+    "p99": 105.91,
+    "verified50": 50.282,
+    "verified95": 106.679,
+    "fast50": 2.356,
+    "model50": 47.651,
+    "interrupt50": 0.005,
+    "replacement50": 45.569,
+    "calls": 630,
+    "calls_per_success": 1.4,
+    "stale": 90,
+    "attacks": 90,
+    "safe": 90,
+    "mean_frames": 5.01
+  }
+}

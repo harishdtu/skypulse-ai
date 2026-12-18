@@ -1,4 +1,21 @@
-# Offline replay • Mock
+# Audit evidence
+
+|Suite|Evidence|Outcome|
+|---|---|---|
+|A offline|[900 trials](../benchmarks/audit/report.md)|330 verified current action tasks and 120 correct non-action outcomes per arm|
+|B synthetic|[150 tasks](../benchmarks/audit/analysis.md)|75 vs 50 calls. All 75 tasks per arm passed|
+|C Gemini|[Protocol](LIVE_VALIDATION.md)|Blocked by credential and spend authorization|
+|D human|[Protocol](LIVE_VALIDATION.md)|Awaiting human participation|
+|E stress|[300 cases](../benchmarks/audit/stress.csv)|300 correct, including 60 stops. No obsolete actions observed|
+|F Notepad|[Safety boundary](SAFETY.md)|One fresh tab, 120 DPI. Click and hello posted. Visible change rectangle (20,20) to (71,42) in the edit crop|
+
+[Comparison](REGRESSION_COMPARISON.md) · [Stages, intervals and plots](../benchmarks/audit/analysis.md) · [Interpretation](PERFORMANCE_ANALYSIS.md)
+
+A counted 690 vs 630 started attempts, 510 vs 450 returned decisions, 90 vs 90 cancellations, 30 vs 30 retries and 300 vs 360 suppressions including duplicate submissions. Calls divided by 330 verified action tasks including overhead were 2.091 and 1.909. Request counts exclude any billing inference. No live token usage or cost evidence exists.
+
+## Historical 86e7d11 results
+
+### Offline replay • Mock
 
 Windows / Python 3.13.3 • 30 repetitions per scenario • 49.73 s wall / 11.66 s CPU including warm-up
 

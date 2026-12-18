@@ -34,13 +34,17 @@ Candidate Harish Vasamsetti, Delhi Technological University. The workspace conta
 |Sequential and optimized baseline|PASS|450 correct replay scenarios per arm|
 |Interruption and stale rejection|PASS|Queue cancellation and ignored-cancellation tests, 90/90 stale challenges per arm|
 |Benchmarks generated|PASS|Raw CSV and JSON, summary, SVG and report from measured runs|
-|Meaningful aggregate P95 improvement|FAIL|1.107 ms difference lacks convincing significance. Median regressed|
-|Offline tests|PASS|70 passed locally on Python 3.13.3|
+|Meaningful aggregate P95 improvement|FAIL|1.88% paired gain misses the 20% goal. Cross-run P95 regressed|
+|Offline tests|PASS|96 passed locally on Python 3.13.3|
 |Lint and format|PASS|ruff check and ruff format --check|
-|Type checking|PASS|mypy skypulse, eight source files|
+|Type checking|PASS|mypy skypulse, eleven source files|
 |Secret hygiene|PASS|Reviewed staged file list, credential patterns and ignored environment. No known credentials|
 |Setup|PASS|Isolated Python 3.13 installation, editable package, pip check and smoke|
 |Narrated 90–120 second demo|BLOCKED|Only silent panel evidence captured. Candidate narration and sharing remain|
+
+## Additional audit evidence
+
+No independently accessible official assignment post was located. The supplied descriptions remain the reference. See [live validation](LIVE_VALIDATION.md), tests/test_audit.py, skypulse/guide.py, external.py, experiments.py and [audit evidence](BENCHMARK_REPORT.md). The redesigned launcher and lab smoke passed with 17.12 FPS observed, and the silent recording pass measured 17.60 FPS. The default audio driver required callback timestamps. External input passed one Notepad smoke. Cloud grounding and human latency remain blocked. Demo preparation is complete, narration remains outstanding.
 
 ## Submission
 

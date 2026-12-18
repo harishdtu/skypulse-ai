@@ -1,4 +1,8 @@
-# What the measurements changed
+# Audit update
+
+The following historical observations apply to 86e7d11. The audit added a bounded exact-context click cache and a separate Notepad smoke. [Current results](REGRESSION_COMPARISON.md) show better optimized P50 but worse P95 across runs. [Profiling](PERFORMANCE_ANALYSIS.md) explains the remaining bottlenecks.
+
+## What the measurements changed
 
 The [initial summary](../benchmarks/initial.json) showed optimized dispatch P50 of 45.626 ms against 44.787 ms sequential. The initial fast path took 2.356 ms P50. One focused pass reused the demo font, switched the small-region digest to SHA-256 and skipped a scheduler yield when no throttling was due. Both arms use the same renderer and hashing code.
 

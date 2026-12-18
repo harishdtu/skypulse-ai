@@ -1,11 +1,15 @@
 # SkyPulse AI
 **Real-time interruptible computer-use agent** · Harish Vasamsetti · Delhi Technological University
 
-A person changes their mind while a model is still deciding where to click. Which command wins? SkyPulse keeps observing a Windows workspace during inference, invalidates superseded plans and checks the pixels again at dispatch. The executor is intentionally confined to the included application.
+A person changes their mind while a model is still deciding where to click. Which command wins? SkyPulse keeps observing a Windows workspace during inference, invalidates superseded plans and checks the pixels again at dispatch. Every lab action passes a final revision, focus, identity, geometry and pixel check. A separate opt-in Windows smoke test targets a fresh Notepad document.
+
+**96 offline tests · 90/90 stale challenges handled per architecture · 330 verified action tasks per arm.** The new Windows replay measured 43.945 vs 43.467 ms median dispatch. Repeated synthetic clicks used 33.3% fewer requests. Human voice latency and Gemini inference remain unverified.
+
+[Audit comparison](docs/REGRESSION_COMPARISON.md) · [Guided validation](docs/LIVE_VALIDATION.md) · [Submission](docs/SUBMISSION.md)
 
 [Requirements and gates](docs/ASSIGNMENT_REQUIREMENTS.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Measured results](docs/BENCHMARK_REPORT.md) · [Safety](docs/SAFETY.md)
 
-![Silent Windows smoke run of the controlled panel with mock inference](smoke.webp)
+![Silent Windows smoke run of the controlled panel with mock inference](smoke-audit.webp)
 
 The recording shows the actual captured panel during a text-driven mock run. Only matching panel frames were retained. The narrated microphone demo remains to be recorded.
 
@@ -20,7 +24,17 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python -m skypulse
 ```
 
-Default is local mock, dry run, microphone off. Close that window before launching another. The following commands explicitly enable Windows input to the lab.
+For the final launcher run `powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-final.ps1 check` and change the last word to select a mode. The default launcher mode enables scoped lab input with mock inference. Close each session before starting another.
+
+|Mode|Purpose|
+|---|---|
+|offline / smoke|Interactive lab or automated Windows sequence|
+|voice / human|Local PTT or ten guided voice trials after the model download below|
+|live / visual|Gemini interface or randomized leftmost button trial. Requires a key and -Budget. See [secure setup](docs/LIVE_VALIDATION.md)|
+|external|Approve one new Notepad document, click and type hello. Hold Escape to abort|
+|bench|Run A, B and E and regenerate benchmarks/audit|
+
+For the direct Python command above the default is local mock, dry run, microphone off. Close that window before launching another. The following commands explicitly enable Windows input to the lab.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\demo.ps1 -Smoke
@@ -80,14 +94,14 @@ flowchart LR
 .\.venv\Scripts\python -m skypulse.bench --trials 30
 ```
 
-The benchmark replaces the report, summary, plot and raw files. [Methodology](docs/BENCHMARK_METHODOLOGY.md) defines endpoints and exclusions.
+The command replaces only the A outputs in benchmarks/audit. Run python -m skypulse.experiments 5 afterward for B, E and the combined analysis. [Methodology](docs/BENCHMARK_METHODOLOGY.md) defines endpoints and exclusions.
 
 |Windows mock replay|Sequential|Optimized|
 |---|---:|---:|
 |Correct scenario outcomes|450/450|450/450|
-|Intent to first dispatch P50 / P95, ms|44.526 / 105.818|45.700 / 104.711|
-|Verified completion P50, ms|48.156|48.986|
+|Intent to first dispatch P50 / P95, ms|43.945 / 107.268|43.467 / 105.250|
+|Verified completion P50, ms|49.676|49.490|
 |Mock calls|690|630|
 |Stale challenges handled|90/90|90/90|
 
-Calls fell 8.70%. P50 regressed 1.174 ms and P95 improved 1.107 ms. The local path measured 1.532 ms P50. The combined results provide little evidence for a broad latency win. Sub-second live speech-end latency remains a target. See the [raw CSV](benchmarks/raw.csv) and [event traces](benchmarks/raw.json). MIT covers the project code. Dependencies and the separately downloaded speech model retain their own licenses.
+Calls fell 8.70%. P50 improved 0.478 ms and P95 improved 2.018 ms within this run. The local path measured 0.365 ms P50. Cross-run optimized P95 worsened by 0.539 ms. The combined results provide little evidence for a broad latency win. Sub-second live speech-end latency remains a target. See the [raw CSV](benchmarks/audit/raw.csv) and [event traces](benchmarks/audit/raw.json). MIT covers the project code. Dependencies and the separately downloaded speech model retain their own licenses.

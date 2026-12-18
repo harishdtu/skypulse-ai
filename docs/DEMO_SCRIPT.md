@@ -3,21 +3,24 @@
 Use a quiet room, close private windows, turn notifications off, check microphone permissions and complete the Vosk setup in README. Rehearse once with the panel unobscured. Run the activation command below from the project directory.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\demo.ps1 -Voice
+powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-final.ps1 voice
 ```
 
-Wait for “hold to talk”. Open docs/BENCHMARK_REPORT.md in a second clean window. On Windows 11 open Snipping Tool, select Record and New, outline only the prepared demo area, enable the microphone with consent and start. Keep the report behind the app until the actions finish. Record in one take.
+Wait for “hold to talk”. Open docs/BENCHMARK_REPORT.md in a second clean window. On Windows 11 open Snipping Tool, select Record and New, outline only the prepared demo area, enable the microphone with consent and start. Keep the report behind the app until the actions finish. Use separate clearly labeled clips when switching providers. Keep all key prompts and terminal history off camera.
 
-|Seconds|Show and say|
-|---|---|
-|0–10|Explain that a sequential model may return after the user has already changed their mind. Identify the mock provider and real Windows panel.|
-|10–30|Hold the voice button, say “click the green button”, release. Show partial and final text and Last. Say “scroll down” and show Target visible.|
-|30–50|Run “click next then type hello”. Point to the changing frame ID while the request is active. Compare the request counter before and after typing.|
-|50–70|Prepare “click green” on the clipboard. Run “click blue”, immediately focus the command box, Ctrl+A, Ctrl+V, Enter during the one-second mock delay. Show the cancellation counter and the single green dispatch. Rehearse with a longer --delay 2 if needed.|
-|70–90|Submit “click blue” again. Immediately press Swap layout. Show the stale counter rise before the click lands on the moved Blue. Press Esc and show stopped.|
-|90–110|Bring forward the report. Explain that the comparison uses text replay, 690 versus 630 calls, a slightly slower optimized median and only about one millisecond better P95.|
-|110–120|State the panel-only boundary and unmeasured live model delay. Stop recording.|
 
-Review both picture and sound. Check the absence of unrelated screen content, credentials or unintended audio. Save the approved MP4 outside Git, upload it to the candidate's chosen sharing service and check access in a signed-out browser. The repository's smoke.webp is silent, short, text-driven evidence. It does not stand in for this recording.
+Before recording, rehearse the voice command and open the audit report. For the live clip use the secure one-request command in [live validation](LIVE_VALIDATION.md) only with authorization. Start capture before the lab appears. Each retake can consume another request. Keep the active lab in focus. Use the voice launcher again for the interruption and layout clips.
 
-For a repeatable smoke run use demo.ps1 -Smoke. To produce a new silent panel clip, use a fresh working copy without an existing smoke.webp and run `python -m skypulse --execute --smoke --record-smoke --delay 1`. That flag consents to saving only matching panel captures. Avoid interaction during the smoke test.
+|Seconds|Exact narration|Operation and evidence|
+|---|---|---|
+|0–10|“I’m Harish Vasamsetti. A screen can change while a model thinks. SkyPulse checks whether a planned action is still wanted and still valid.”|Show target, status, revision and moving frame count.|
+|10–30|“This is my microphone, local streaming recognition and the mock visual provider.”|Hold and say “Click the green button”. Release, wait for Green, then hold and say “Scroll down”. Show Target visible.|
+|30–45|“I’m asking Gemini to click the leftmost button. The layout is chosen at launch and the prompt gives no color or coordinates.”|Show LIVE, current instruction, position, request and actual result. If blocked, say “I have not validated Gemini. This is the local pixel-grounding test.” Run “click the leftmost button” in mock.|
+|45–65|“The first request is pending. Watch the revision change when I replace it. A late answer cannot authorize the old click.”|Prepare “actually click green instead” on clipboard. Submit “click blue”, immediately Ctrl+A, Ctrl+V and Enter in the entry. Show cancelled and the new dispatch. For rehearsal use the module with --execute --delay 2.|
+|65–80|“Now I am moving the target during inference. The old pixels no longer match, so the agent rejects the proposal and plans again.”|Run “click blue” and immediately press Swap layout. Show stale count and moved Blue. Press Escape.|
+|80–105|“These are offline trials. Each arm verified 330 action tasks and handled 120 non-action cases. Median dispatch was about 44 milliseconds in both. The optimized arm saved 60 of 690 calls. A separate synthetic repeat test saved one third.”|Show audit report and comparison. Keep human and model latency labels separate.|
+|105–120|“The agent checks focus, geometry and pixels before sending input. Already posted input cannot be recalled. The Notepad demo is restricted to a fresh document. Live latency needs separate evidence.”|Show stopped state and repository URL.|
+
+Review audio, the actual action results and any failed attempts. Never substitute rehearsed claims for the observed outcome. Save the MP4 outside Git and verify the shared link signed out. For microphone problems check Windows permissions and -Mic. For PermissionError refocus the lab. For an obscured frame move other windows away. For quota or credential errors keep the live step explicitly blocked.
+
+The [silent audit clip](../smoke-audit.webp) was captured with `python -m skypulse --execute --smoke --record-smoke --delay 1`. This command requires the output path to be unused. Use a clean temporary working directory with the editable package installed.

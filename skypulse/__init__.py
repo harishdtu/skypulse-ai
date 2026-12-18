@@ -1,0 +1,1 @@
+"""SkyPulse Windows lab."""

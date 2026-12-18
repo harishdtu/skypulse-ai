@@ -1,0 +1,290 @@
+import argparse
+import asyncio
+import ctypes
+import json
+import tkinter as tk
+from pathlib import Path
+from time import monotonic
+
+from PIL import Image, ImageTk
+
+from .audio import Speech
+from .core import Engine
+from .device import Desktop
+from .lab import H, W
+from .providers import Gemini, Mock
+
+
+async def app(a):
+    ctypes.windll.user32.SetProcessDPIAware()
+    root = tk.Tk()
+    root.title("SkyPulse   /   Windows agent lab")
+    root.configure(bg="#091322", padx=16, pady=12)
+    root.resizable(False, False)
+
+    def label(parent, text, size=10, color="#dbe9ff"):
+        item = tk.Label(
+            parent,
+            text=text,
+            bg="#091322",
+            fg=color,
+            font=("Segoe UI", size),
+            justify="left",
+            anchor="w",
+        )
+        item.pack(fill="x", pady=2)
+        return item
+
+    def row():
+        r = tk.Frame(root, bg="#091322")
+        r.pack(fill="x", pady=4)
+        return r
+
+    def btn(r, name, fn, color="#24405f"):
+        item = tk.Button(
+            r,
+            text=name,
+            command=fn,
+            bg=color,
+            fg="white",
+            relief="flat",
+            padx=12,
+            pady=5,
+        )
+        item.pack(side="left", padx=3)
+        return item
+
+    mode = "LIVE Gemini" if a.live else "MOCK • pixel grounding"
+    label(
+        root,
+        "SkyPulse   /   " + mode + ("   DRY RUN" if not a.execute else "   OS INPUT"),
+        16,
+        "#63ead2",
+    )
+    r = row()
+    canvas = tk.Canvas(r, width=W, height=H, highlightthickness=0)
+    canvas.pack(side="left")
+    preview = tk.Label(r, bg="#091322")
+    preview.pack(side="left", padx=10)
+
+    photos = {}
+
+    def draw():
+        photo = ImageTk.PhotoImage(d.lab.render())
+        canvas.delete("all")
+        canvas.create_image(0, 0, image=photo, anchor="nw")
+        photos["panel"] = photo
+
+    root.update()
+    d = Desktop(canvas, draw)
+    draw()
+    e = Engine(
+        d,
+        Gemini(a.budget, a.quality) if a.live else Mock(a.delay),
+        fps=a.fps,
+        dry=not a.execute,
+    )
+    voice = Speech(e)
+
+    def flip():
+        d.lab.flip = not d.lab.flip
+        draw()
+
+    def resume():
+        if not e.enabled:
+            e.enabled = True
+            e.status = "ready"
+
+    r = row()
+    btn(r, "Start", resume)
+    btn(r, "Pause", e.pause)
+    btn(r, "Swap layout", flip)
+    hold = btn(r, "Hold to talk", lambda: None)
+    hold.bind("<ButtonPress-1>", lambda ev: setattr(voice, "held", True))
+    hold.bind("<ButtonRelease-1>", lambda ev: setattr(voice, "held", False))
+    btn(r, "STOP   Esc", e.pause, "#b83251")
+    root.bind("<Escape>", lambda ev: e.pause())
+    r = row()
+    entry = tk.Entry(r, width=54, font=("Segoe UI", 12))
+    entry.pack(side="left", ipady=4)
+    entry.insert(0, "click blue then type hello")
+
+    def send(*_):
+        e.submit(entry.get())
+
+    entry.bind("<Return>", send)
+    btn(r, "Run", send, "#126854")
+    status = label(root, "", 11, "#63ead2")
+    info = label(root, "")
+    result = Path("benchmarks/summary.json")
+    if result.exists():
+        data = json.loads(result.read_text())
+        label(
+            root,
+            "Replay • intent → first dispatch p50   "
+            + "    ".join(f"{k} {v['p50']} ms" for k, v in data.items()),
+            10,
+            "#99baff",
+        )
+    closing = False
+
+    def close():
+        nonlocal closing
+        closing = True
+        e.pause()
+
+    root.protocol("WM_DELETE_WINDOW", close)
+    root.update()
+    e.start()
+    audio = asyncio.create_task(voice.safe(a.voice, a.mic, a.ptt)) if a.voice else None
+    start = last = monotonic()
+    fps = 0.0
+    saved_version = 0
+    saved = -1
+    phase = 0
+    recording: list[tuple[float, Image.Image]] = []
+    try:
+        while not closing:
+            root.update()
+            if d.dirty:
+                d.dirty = False
+                draw()
+                root.update_idletasks()
+            t = monotonic()
+            f = e.frame
+            if t - last >= 1:
+                fps = (
+                    (len(e.capture_ticks) - 1)
+                    / (e.capture_ticks[-1] - e.capture_ticks[0])
+                    if len(e.capture_ticks) > 1
+                    else 0
+                )
+                last = t
+            if f and f.id != saved:
+                saved = f.id
+                if (
+                    a.record_smoke
+                    and f.image.tobytes() == d.lab.render().tobytes()
+                    and len(recording) < 350
+                ):
+                    recording.append((t, f.image))
+                thumb = ImageTk.PhotoImage(f.image.resize((240, 110)))
+                preview.configure(image=thumb)
+                photos["preview"] = thumb
+            age = round((t - f.at) * 1000) if f else -1
+            status.configure(
+                text=f"{e.status}   /   intent {e.intent}   rev {e.version}   request {e.request or '–'}   frame {saved}   {age} ms   {fps:.1f} fps"
+            )
+            delta = (
+                round(1000 * (e.times["dispatch"] - e.times["commit"]))
+                if "dispatch" in e.times
+                else "–"
+            )
+            info.configure(
+                text=f"Mic {voice.state}  #{voice.uid}   {e.partial[:46]}\nInstruction   {e.text[:64]}\nCalls {e.count['calls']}    cancelled {e.count['cancelled']}    stale {e.count['stale']}    identical {e.count['identical']}    intent → latest dispatch {delta} ms\nDispatched   "
+                + ", ".join(x[1] for x in list(e.dispatched)[-6:])
+            )
+            if (
+                a.trace
+                and e.done.is_set()
+                and e.version != saved_version
+                and "end" in e.times
+            ):
+                saved_version = e.version
+                with open("live.jsonl", "a", encoding="utf8") as out:
+                    print(
+                        json.dumps(
+                            dict(
+                                mode=mode,
+                                status=e.status,
+                                times=e.times,
+                                counts=e.count,
+                                fps=fps,
+                                latency_ms={
+                                    k: round(
+                                        1000 * (e.times["first_dispatch"] - e.times[k]),
+                                        3,
+                                    )
+                                    for k in ("speech_start", "speech_end", "commit")
+                                    if k in e.times and "first_dispatch" in e.times
+                                },
+                                events=list(e.events)[-40:],
+                            )
+                        ),
+                        file=out,
+                    )
+            if a.smoke:
+                if t - start > 12:
+                    raise TimeoutError(e.status)
+                if phase == 0 and f and t - start > 0.6:
+                    print(
+                        "capture",
+                        f.image.size,
+                        "matching",
+                        f.image.tobytes() == d.lab.render().tobytes(),
+                    )
+                    e.submit(
+                        "click blue then type hello then scroll down then double click green"
+                    )
+                    phase = 1
+                elif phase and e.done.is_set():
+                    print(e.status, d.lab.history, dict(e.count), "capture FPS", fps)
+                    assert f and f.image.size == (W, H)
+                    assert e.status == "complete" and d.lab.history == [
+                        "blue",
+                        *"hello",
+                        "scroll",
+                        "green",
+                        "green",
+                    ]
+                    if a.record_smoke:
+                        if (
+                            not recording
+                            or recording[-1][1].tobytes() != d.lab.render().tobytes()
+                        ):
+                            await asyncio.sleep(0.02)
+                            continue
+                        durations = [
+                            round((b[0] - a0[0]) * 1000)
+                            for a0, b in zip(recording, recording[1:], strict=False)
+                        ] + [50]
+                        recording[0][1].save(
+                            "smoke.webp",
+                            save_all=True,
+                            append_images=[im for _, im in recording[1:]],
+                            duration=durations,
+                            lossless=True,
+                            loop=0,
+                        )
+                    close()
+            await asyncio.sleep(0.009)
+    finally:
+        if audio:
+            audio.cancel()
+            await asyncio.gather(audio, return_exceptions=True)
+        await e.close()
+        d.close()
+        root.destroy()
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    for flag in ("live", "execute", "ptt", "smoke", "trace"):
+        p.add_argument("--" + flag, action="store_true")
+    p.add_argument("--voice")
+    p.add_argument("--mic", type=int)
+    p.add_argument("--budget", type=int, default=0)
+    p.add_argument("--quality", type=int, default=80, choices=range(30, 96))
+    p.add_argument("--fps", type=int, default=20, choices=range(1, 31))
+    p.add_argument("--delay", type=float, default=0.45)
+    p.add_argument("--record-smoke", action="store_true")
+    args = p.parse_args()
+    if args.record_smoke and (
+        not args.smoke or args.voice or Path("smoke.webp").exists()
+    ):
+        p.error("record only a fresh mock smoke run without audio, output smoke.webp")
+    if args.live and args.budget <= 0:
+        p.error("live requires positive --budget")
+    if args.smoke and (args.live or not args.execute):
+        p.error("smoke requires --execute and mock")
+    asyncio.run(app(args))

@@ -1,0 +1,12 @@
+.venv/
+.env*
+!.env.example
+__pycache__/
+.*_cache/
+*.egg-info/
+*.wav
+*.png
+*.mp4
+build/
+dist/
+live*.json*

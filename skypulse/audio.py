@@ -6,6 +6,13 @@ from time import monotonic
 from typing import Protocol
 
 
+def adc_time(clock, arrival):
+    lag = clock.currentTime - clock.inputBufferAdcTime
+    if not 0 < lag < 2:
+        return arrival - 0.05
+    return arrival - lag
+
+
 class STT(Protocol):
     def feed(self, data: bytes, finish: bool) -> tuple[str, bool]: ...
 
@@ -30,17 +37,23 @@ class Speech:
         self.e = e
         self.held = False
         self.uid = 0
+        self.final_id = 0
+        self.final_text = ""
+        self.noise = 80.0
+        self.active_call = False
+        self.clock_source = "unknown"
         self.state = "off"
         self.v = -1
         self.t: dict[str, float] = {}
 
     def begin(self, at):
         self.uid += 1
+        self.active_call = self.e.request is not None
         self.e.invalidate()
         self.e.done.set()
         self.e.status = "listening"
         self.v = self.e.version
-        self.t = {"speech_start": at, "speech_end": at}
+        self.t = {"speech_start": at, "speech_end": at, "invalidated": monotonic()}
 
     def transcript(self, text, final):
         if self.v != self.e.version or not self.e.enabled:
@@ -49,7 +62,9 @@ class Speech:
             self.e.partial = ""
             self.t["final"] = monotonic()
             self.e.status = "ready"
-            self.e.submit(text, self.t)
+            self.final_id = self.uid
+            self.final_text = text
+            self.e.submit(text.replace("next and type ", "next then type "), self.t)
             self.v = -1
         elif text:
             self.t.setdefault("partial", monotonic())
@@ -60,19 +75,31 @@ class Speech:
 
         q: queue.Queue = queue.Queue(32)
 
+        loop = asyncio.get_running_loop()
+        ready = asyncio.Event()
+
         def callback(data, frames, clock, status):
             try:
+                self.clock_source = (
+                    "ADC"
+                    if 0 < clock.currentTime - clock.inputBufferAdcTime < 2
+                    else "callback estimate"
+                )
+                if status.input_overflow:
+                    raise queue.Full
                 q.put_nowait(
                     (
-                        monotonic(),
+                        adc_time(clock, monotonic()),
                         bytes(data),
                         self.held,
                         self.e.version,
                         self.e.enabled,
                     )
                 )
-            except queue.Full:
+            except (queue.Full, RuntimeError):
                 self.state = "audio overrun"
+            finally:
+                loop.call_soon_threadsafe(ready.set)
 
         self.state = "loading"
         stt: STT = await asyncio.to_thread(Vosk, path)
@@ -90,15 +117,19 @@ class Speech:
                 if self.state == "audio overrun":
                     raise RuntimeError("overrun")
                 if q.empty():
-                    await asyncio.sleep(0.01)
+                    ready.clear()
+                    await asyncio.wait_for(ready.wait(), 2)
                     continue
                 at, data, held, v, enabled = q.get_nowait()
                 if probe:
                     assert len(data) == 1600
                     await asyncio.to_thread(stt.feed, data, False)
                     return
-                loud = max(map(abs, array("h", data))) > 1100
-                speaking = held if ptt else loud
+                rms = (sum(x * x for x in array("h", data)) / 800) ** 0.5
+                loud = rms > max(160, self.noise * 3)
+                if not active and not loud:
+                    self.noise = 0.95 * self.noise + 0.05 * rms
+                speaking = (held and (active or loud)) if ptt else loud
                 if (
                     not active
                     and enabled
@@ -109,15 +140,19 @@ class Speech:
                     self.begin(at)
                     active = True
                 if active:
-                    if speaking:
-                        self.t["speech_end"] = at
+                    if loud and speaking:
+                        self.t["speech_end"] = at + 0.05
                     finish = (
                         (ptt and not held)
-                        or at - self.t["speech_end"] > 0.65
+                        or (not ptt and at - self.t["speech_end"] > 0.65)
                         or at - self.t["speech_start"] > 12
                         or self.v != self.e.version
                     )
+                    started = monotonic()
                     text, final = await asyncio.to_thread(stt.feed, data, finish)
+                    self.t["audio_seconds"] = (
+                        self.t.get("audio_seconds", 0.0) + monotonic() - started
+                    )
                     self.transcript(text, final)
                     active = not final
 
@@ -125,4 +160,6 @@ class Speech:
         try:
             await self.stream(*args)
         except Exception as exc:
+            if self.v == self.e.version:
+                self.e.pause()
             self.state = f"{type(exc).__name__} • use text"

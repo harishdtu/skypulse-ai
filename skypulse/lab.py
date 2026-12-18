@@ -14,6 +14,8 @@ def point(x: float, y: float):
 
 
 class Lab:
+    rendered: Image.Image
+
     def __init__(self):
         self.flip = False
         self.history: list[str] = []
@@ -62,6 +64,16 @@ class Lab:
         self.record("scroll")
 
     def render(self):
+        key = (
+            self.page,
+            self.flip,
+            self.value,
+            self.selected,
+            self.offset,
+            tuple(self.history[-1:]),
+        )
+        if getattr(self, "render_key", None) == key:
+            return self.rendered
         im = Image.new("RGB", (W, H), "#13243a")
         d = ImageDraw.Draw(im)
         font = LABEL_FONT
@@ -85,4 +97,5 @@ class Lab:
             f"Scroll position   {self.offset}     "
             + ("Target visible" if self.offset >= 1 else "Scroll down for target"),
         )
+        self.render_key, self.rendered = key, im
         return im

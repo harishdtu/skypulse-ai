@@ -19,6 +19,7 @@ class Frame:
     image: Image
     digest: bytes
     origin: tuple[int, int]
+    identity: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,8 @@ def validate(p, f, version, lab, enabled, t):
         or not 0 <= t - p.frame.at < 6
     ):
         raise Rejected("expired")
+    if p.frame.identity != f.identity:
+        raise Rejected("window")
     if p.frame.digest != f.digest or p.frame.origin != f.origin:
         raise Rejected("changed")
     a = check(p.action)
@@ -100,6 +103,34 @@ class Engine:
         self.capture_ticks: deque[float] = deque(maxlen=120)
         self.workers: list[asyncio.Task] = []
         self.request: int | None = None
+        self.stages: dict[str, float] = {}
+        self.samples: deque[float] = deque(maxlen=100)
+        self.cache: tuple | None = None
+        self.closed = False
+        self.capture_lock = asyncio.Lock()
+
+    def metrics(self):
+        t = self.times
+        pairs = {
+            "scheduler": ("commit", "scheduled"),
+            "model": ("inference", "response"),
+            "first_token": ("inference", "first"),
+            "proposal": ("commit", "proposal"),
+            "validation": ("validation_start", "validated"),
+            "enqueue": ("dispatch", "posted"),
+            "verification": ("posted", "verified"),
+            "partial": ("speech_start", "partial"),
+            "final": ("speech_end", "final"),
+            "commit_delay": ("final", "commit"),
+        }
+        return {
+            **self.stages,
+            **{
+                k: round((t[b] - t[a]) * 1000, 4)
+                for k, (a, b) in pairs.items()
+                if a in t and b in t
+            },
+        }
 
     def mark(self, event):
         t = now()
@@ -114,20 +145,34 @@ class Engine:
             )
         )
 
-    def publish(self, image, origin, at):
+    def publish(self, image, origin, at, identity=()):
         if self.frame and at < self.frame.at:
             return self.frame
-        digest = fingerprint(image)
+        begin = now()
+        raw = image.tobytes()
+        copied = now()
+        if image.size != (W, H):
+            raise Rejected("dimensions")
+        digest = hashlib.sha256(raw).digest()
+        self.stages.update(copy=(copied - begin) * 1000, hash=(now() - copied) * 1000)
         if self.frame and self.frame.digest == digest:
             self.count["identical"] += 1
         self.count["frames"] += 1
-        self.frame = Frame(self.count["frames"], at, image, digest, origin)
+        self.frame = Frame(self.count["frames"], at, image, digest, origin, identity)
         return self.frame
 
     async def observe(self):
-        at = now()
-        im, origin = await self.d.grab()
-        return self.publish(im, origin, at)
+        async with self.capture_lock:
+            at = now()
+            identity = self.identity()
+            im, origin = await self.d.grab()
+            self.stages["grab"] = (now() - at) * 1000
+            if self.identity() != identity:
+                raise Rejected("window")
+            return self.publish(im, origin, at, identity)
+
+    def identity(self):
+        return self.d.identity() if hasattr(self.d, "identity") else ()
 
     async def capture(self):
         while True:
@@ -146,15 +191,18 @@ class Engine:
             self.workers.append(asyncio.create_task(self.capture()))
 
     async def close(self):
+        self.closed = True
         self.pause()
         for w in self.workers:
             w.cancel()
         await asyncio.gather(*self.workers, return_exceptions=True)
+        if hasattr(self.provider, "close"):
+            await self.provider.close()
 
     def invalidate(self):
         self.version += 1
         if self.active and not self.active.done():
-            if self.request is not None:
+            if self.request is not None and not self.active.cancelling():
                 self.count["cancelled"] += 1
             self.active.cancel()
             if self.status == "queued action":
@@ -172,16 +220,23 @@ class Engine:
 
     def submit(self, s, voice=None):
         s = " ".join(s.lower().split())
-        if not self.enabled or not s:
+        if self.closed or not self.enabled or not s:
             return
         if s in ("stop", "emergency stop", "pause"):
             self.pause()
+            if voice:
+                self.times = dict(voice)
+                self.text = s
+                self.mark("stop")
+                self.mark("end")
             return
         if s == self.text and not self.done.is_set() and not self.partial:
             self.count["duplicates"] += 1
+            self.count["suppressed"] += 1
             return
         self.invalidate()
         self.times = dict(voice or {})
+        self.stages.clear()
         self.intent += 1
         self.text = s
         self.done.clear()
@@ -190,8 +245,9 @@ class Engine:
         self.pending.put_nowait((self.version, s))
 
     async def scheduler(self):
-        while True:
+        while not self.closed:
             v, s = await self.pending.get()
+            self.mark("scheduled")
             task = self.active = asyncio.create_task(self.run(v, s))
             try:
                 await task
@@ -210,10 +266,13 @@ class Engine:
                     self.done.set()
 
     async def model(self, f, s):
+        revision = self.version
         for attempt in range(2):
             delay = self.interval - now() + self.last
             if delay > 0:
                 await asyncio.sleep(delay)
+            if self.closed or revision != self.version:
+                raise Rejected("obsolete")
             self.last = now()
             if getattr(self.provider, "left", 1) <= 0:
                 raise Rejected("budget")
@@ -222,21 +281,33 @@ class Engine:
                 and fingerprint(self.d.lab.render()) != f.digest
             ):
                 raise Rejected("obscured")
+            if attempt:
+                self.count["retries"] += 1
             self.count["calls"] += 1
             self.request = self.count["calls"]
             self.mark("inference")
             usage: dict[str, int] = {}
             try:
                 async with asyncio.timeout(self.timeout):
-                    return await self.provider.infer(
-                        f.image, s, lambda: self.mark("first"), usage.update
+                    result = await self.provider.infer(
+                        f.image,
+                        s,
+                        lambda: (
+                            self.mark("first") if self.version == revision else None
+                        ),
+                        usage.update,
                     )
+                    self.count["responses"] += 1
+                    if revision == self.version:
+                        self.mark("response")
+                        self.stages["jpeg"] = getattr(self.provider, "encode_ms", 0.0)
+                    return result
             except json.JSONDecodeError as exc:
                 raise ValueError from exc
             except (Busy, TimeoutError, ConnectionError):
                 if attempt:
                     raise
-                self.count["retries"] += 1
+                self.request = None
                 await asyncio.sleep(max(0.01, self.interval * 2))
             finally:
                 self.request = None
@@ -271,11 +342,22 @@ class Engine:
                 self.times["frame"] = f.at
                 self.status = "planning"
                 a = None if self.serial else local(step)
+                key = (step, f.digest, f.origin, f.identity)
+                if (
+                    not self.serial
+                    and a is None
+                    and self.cache
+                    and self.cache[0] == key
+                    and now() - self.cache[2] < 5
+                ):
+                    a = self.cache[1]
+                    self.count["reuse"] += 1
                 if a is None:
                     self.status = "inferring"
                     a = await self.model(f, step)
                 else:
                     self.count["fast"] += 1
+                    self.count["suppressed"] += 1
                 p = Proposal(v, f, now(), a, step)
                 if v != self.version:
                     self.count["stale"] += 1
@@ -283,6 +365,7 @@ class Engine:
                 self.mark("proposal")
                 self.status = "queued action"
                 await asyncio.sleep(0)
+                self.mark("validation_start")
                 fresh = await self.observe()
                 try:
                     validate(p, fresh, self.version, self.d.lab, self.enabled, now())
@@ -316,17 +399,27 @@ class Engine:
                     self.status = "dry run"
                     return
                 # No await between validation and ordered OS enqueue.
+                if self.closed or self.identity() != fresh.identity:
+                    raise Rejected("window")
+                validate(p, fresh, self.version, self.d.lab, self.enabled, now())
                 self.seq += 1
                 self.mark("dispatch")
                 self.times.setdefault("first_dispatch", self.times["dispatch"])
                 self.dispatched.append((v, a.kind, now()))
                 verify = self.d.dispatch(a)
+                self.mark("posted")
                 self.status = "verifying"
                 async with asyncio.timeout(0.75):
                     while not verify():
                         await asyncio.sleep(0.005)
                     await self.observe()
                 self.mark("verified")
+                if a.kind == "click" and not self.serial:
+                    self.cache = (key, a, now())
+                if self.times["dispatch"] == self.times["first_dispatch"]:
+                    self.samples.append(
+                        1000 * (self.times["dispatch"] - self.times["commit"])
+                    )
                 break
         self.status = "complete"
         self.count["completed"] += 1

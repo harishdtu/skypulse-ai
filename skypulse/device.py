@@ -80,6 +80,24 @@ class Desktop(Replay):
     def close(self):
         self.user.SetWindowLongPtrW(self.h, -4, c.c_void_p(self.old))
 
+    def identity(self):
+        root = self.user.GetAncestor(self.h, 2)
+        if (
+            not root
+            or not self.user.IsWindow(self.h)
+            or self.user.GetForegroundWindow() != root
+            or self.canvas.winfo_id() != self.h.value
+        ):
+            raise PermissionError
+        return (
+            root,
+            self.h.value,
+            self.user.GetDpiForWindow(self.h),
+            self.canvas.winfo_width(),
+            self.canvas.winfo_height(),
+            self.origin(),
+        )
+
     def origin(self):
         return self.canvas.winfo_rootx(), self.canvas.winfo_rooty()
 

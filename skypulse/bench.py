@@ -135,6 +135,10 @@ async def trial(case, serial):
             stale=e.count["stale"],
             frames=e.count["frames"],
             history=" ".join(d.lab.history),
+            stages=e.metrics(),
+            suppressed=e.count["suppressed"],
+            responses=e.count["responses"],
+            retries=e.count["retries"],
             events=events,
         )
     finally:
@@ -177,8 +181,8 @@ def summary(rows):
 
 
 async def main(n):
-    out = Path("benchmarks")
-    out.mkdir(exist_ok=True)
+    out = Path("benchmarks/audit")
+    out.mkdir(exist_ok=True, parents=True)
     rows = []
     cpu = time.process_time()
     start = now()
@@ -213,12 +217,12 @@ async def main(n):
         report.append(f"|{k}|" + "|".join(str(d[k]) for d in data.values()) + "|")
     report += [
         "",
-        "![Intent to dispatch](../benchmarks/latency.svg)",
+        "![Intent to dispatch](latency.svg)",
         "",
-        "See [method and exclusions](BENCHMARK_METHODOLOGY.md).",
+        "See [method and exclusions](../../docs/BENCHMARK_METHODOLOGY.md).",
     ]
     Path("docs").mkdir(exist_ok=True)
-    Path("docs/BENCHMARK_REPORT.md").write_text("\n".join(report), encoding="utf8")
+    (out / "report.md").write_text("\n".join(report), encoding="utf8")
     svg = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="170"><rect width="600" height="170" fill="#102138"/><g fill="white" font-family="sans-serif"><text x="12" y="21">Mock replay • intent to dispatch (ms)</text>'
     ]

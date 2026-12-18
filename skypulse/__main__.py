@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import ctypes
 import json
+import secrets
 import tkinter as tk
 from pathlib import Path
 from time import monotonic
@@ -9,8 +10,10 @@ from time import monotonic
 from PIL import Image, ImageTk
 
 from .audio import Speech
+from .bench import percentile
 from .core import Engine
 from .device import Desktop
+from .guide import Guide
 from .lab import H, W
 from .providers import Gemini, Mock
 
@@ -110,13 +113,21 @@ async def app(a):
     entry.insert(0, "click blue then type hello")
 
     def send(*_):
-        e.submit(entry.get())
+        if not a.guide:
+            e.submit(entry.get())
 
     entry.bind("<Return>", send)
     btn(r, "Run", send, "#126854")
     status = label(root, "", 11, "#63ead2")
     info = label(root, "")
-    result = Path("benchmarks/summary.json")
+    metrics = label(root, "", 9, "#99baff")
+    guide = Guide(e, voice, a.live) if a.guide else None
+    prompt = label(root, "", 11, "#63ead2") if guide else None
+    if guide and a.live and secrets.randbits(1):
+        flip()
+    if guide and not a.live:
+        btn(row(), "Arm replacement", guide.arm)
+    result = Path("benchmarks/audit/summary.json")
     if result.exists():
         data = json.loads(result.read_text())
         label(
@@ -156,7 +167,7 @@ async def app(a):
                 fps = (
                     (len(e.capture_ticks) - 1)
                     / (e.capture_ticks[-1] - e.capture_ticks[0])
-                    if len(e.capture_ticks) > 1
+                    if len(e.capture_ticks) > 1 and t - e.capture_ticks[-1] < 1.5
                     else 0
                 )
                 last = t
@@ -172,6 +183,25 @@ async def app(a):
                 preview.configure(image=thumb)
                 photos["preview"] = thumb
             age = round((t - f.at) * 1000) if f else -1
+            if guide and prompt:
+                prompt.configure(text=guide.tick())
+            stages = e.metrics()
+            metrics.configure(
+                text=f"Lab  |  {'ENABLED' if e.enabled else 'STOPPED'}  |  suppressed {e.count['suppressed']}  |  P50/P95 {percentile(e.samples, 0.5)} / {percentile(e.samples, 0.95)} ms"
+                + "\n"
+                + "   ".join(
+                    f"{k} {stages[k]:.1f}"
+                    for k in (
+                        "grab",
+                        "scheduler",
+                        "model",
+                        "validation",
+                        "enqueue",
+                        "verification",
+                    )
+                    if k in stages
+                )
+            )
             status.configure(
                 text=f"{e.status}   /   intent {e.intent}   rev {e.version}   request {e.request or '–'}   frame {saved}   {age} ms   {fps:.1f} fps"
             )
@@ -200,6 +230,7 @@ async def app(a):
                                 times=e.times,
                                 counts=e.count,
                                 fps=fps,
+                                stages=e.metrics(),
                                 latency_ms={
                                     k: round(
                                         1000 * (e.times["first_dispatch"] - e.times[k]),
@@ -249,7 +280,7 @@ async def app(a):
                             for a0, b in zip(recording, recording[1:], strict=False)
                         ] + [50]
                         recording[0][1].save(
-                            "smoke.webp",
+                            "smoke-audit.webp",
                             save_all=True,
                             append_images=[im for _, im in recording[1:]],
                             duration=durations,
@@ -269,7 +300,7 @@ async def app(a):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    for flag in ("live", "execute", "ptt", "smoke", "trace"):
+    for flag in ("live", "execute", "ptt", "smoke", "trace", "guide"):
         p.add_argument("--" + flag, action="store_true")
     p.add_argument("--voice")
     p.add_argument("--mic", type=int)
@@ -279,10 +310,14 @@ if __name__ == "__main__":
     p.add_argument("--delay", type=float, default=0.45)
     p.add_argument("--record-smoke", action="store_true")
     args = p.parse_args()
+    if args.guide and (not args.execute or args.smoke or args.live == bool(args.voice)):
+        p.error("guide requires execute with either live or voice")
     if args.record_smoke and (
-        not args.smoke or args.voice or Path("smoke.webp").exists()
+        not args.smoke or args.voice or Path("smoke-audit.webp").exists()
     ):
-        p.error("record only a fresh mock smoke run without audio, output smoke.webp")
+        p.error(
+            "record only a fresh mock smoke run without audio, output smoke-audit.webp"
+        )
     if args.live and args.budget <= 0:
         p.error("live requires positive --budget")
     if args.smoke and (args.live or not args.execute):

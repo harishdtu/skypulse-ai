@@ -1,0 +1,18 @@
+{
+  "system": "Windows",
+  "release": "11",
+  "python": "3.13.3",
+  "arch": "AMD64",
+  "blocks": 5,
+  "delays": [
+    50,
+    150,
+    300,
+    600,
+    1000
+  ],
+  "warmup": 1,
+  "provider": "mock",
+  "sensor_ms": 40,
+  "transcription_ms": 60
+}

@@ -531,3 +531,11 @@ input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   .hero-ring, .mic.listening { animation: none !important; }
   .targets button:hover:not(:disabled), .hero-action:hover:not(:disabled) { transform: none; }
 }
+
+/* Header lockup: isolate the wordmark from legacy icon styles. */
+header nav a.brand { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: flex-start; gap: 10px; white-space: nowrap; min-width: max-content; letter-spacing: -.045em; }
+header nav a.brand > .brand-glyph { display: grid; place-items: center; flex: 0 0 auto; background: transparent; box-shadow: none; margin: 0; }
+header nav a.brand > .brand-word, header nav a.brand .brand-name { display: inline-flex; flex-direction: row; align-items: baseline; flex: 0 0 auto; width: auto; height: auto; min-width: max-content; white-space: nowrap; background: transparent; box-shadow: none; border: 0; padding: 0; margin: 0; line-height: 1.15; color: #f4f8fc; }
+header nav a.brand .brand-name { gap: .22em; }
+header nav a.brand .brand-name b { display: inline; color: #a3fbdf; white-space: nowrap; }
+@media (max-width: 600px) { header nav a.brand { gap: 6px; font-size: 18px; } }

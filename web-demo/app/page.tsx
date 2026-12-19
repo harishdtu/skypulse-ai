@@ -326,7 +326,7 @@ export default function Home() {
         <nav>
           <a className="brand" href="#">
             <span className="brand-glyph"><PulseMark /></span>
-            <span className="brand-word"><span className="brand-name">SkyPulse <b>AI</b></span><small>INTELLIGENT SYSTEMS</small></span>
+            <span className="brand-word"><span className="brand-name">SkyPulse <b>AI</b></span></span>
           </a>
           <span className="nav-edition">EXPERIMENTAL LAB <span className="edition-dot" /></span>
           <a href="#how" className="navlink">

@@ -155,6 +155,17 @@ test("browser denies microphone permission without granting access", async ({
   for (const width of [375, 768, 1366]) {
     await page.setViewportSize({width, height: 900});
     await expect(brand).toBeVisible();
+    const geometry = await brand.evaluate(el => {
+      const word = el.querySelector(".brand-name")!;
+      const ai = word.querySelector("b")!;
+      const a = word.getBoundingClientRect();
+      const b = ai.getBoundingClientRect();
+      const nav = el.closest("nav")!.getBoundingClientRect();
+      return { singleLine: Math.abs(a.top - b.top) < 5, contained: a.top >= nav.top && a.bottom <= nav.bottom, background: getComputedStyle(word).backgroundColor };
+    });
+    expect(geometry.singleLine).toBeTruthy();
+    expect(geometry.contained).toBeTruthy();
+    expect(geometry.background).toBe("rgba(0, 0, 0, 0)");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });

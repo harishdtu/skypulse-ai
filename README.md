@@ -3,7 +3,9 @@
 
 A person changes their mind while a model is still deciding where to click. Which command wins? SkyPulse keeps observing a Windows workspace during inference, invalidates superseded plans and checks the pixels again at dispatch. Every lab action passes a final revision, focus, identity, geometry and pixel check. A separate opt-in Windows smoke test targets a fresh Notepad document.
 
-**123 offline tests · 90/90 stale challenges handled per architecture · 330 verified action tasks per arm.** The new Windows replay measured 43.945 vs 43.467 ms median dispatch. Repeated synthetic clicks used 33.3% fewer requests. A complete ten-trial human timing run and live Gemini inference remain unverified.
+**123 offline tests · 90/90 stale challenges handled per architecture · 330 verified action tasks per arm.** The new Windows replay measured 43.945 vs 43.467 ms median dispatch. Repeated synthetic clicks used 33.3% fewer requests.
+
+**Human speech with mock inference** — All 10 guided outcomes passed without bypassing calibration. Vosk matched 9 of 10 prompts exactly after normalization. All seven ordinary actions dispatched within one second of estimated speech end (P50 **203.411 ms**, P95 **307.727 ms**). Including the interruption, P95 was **1,007.269 ms** across eight action trials. The mock used a 50 ms delay for ordinary inference and a 2,000 ms delay for the armed request. Live Gemini latency remains unverified. [Results and limits](docs/BENCHMARK_REPORT.md#human-speech-with-mock-inference) · [Sanitized evidence](benchmarks/human-fast)
 
 [Audit comparison](docs/REGRESSION_COMPARISON.md) · [Guided validation](docs/LIVE_VALIDATION.md) · [Submission](docs/SUBMISSION.md)
 
@@ -104,4 +106,4 @@ The command replaces only the A outputs in benchmarks/audit. Run python -m skypu
 |Mock calls|690|630|
 |Stale challenges handled|90/90|90/90|
 
-Calls fell 8.70%. P50 improved 0.478 ms and P95 improved 2.018 ms within this run. The local path measured 0.365 ms P50. Cross-run optimized P95 worsened by 0.539 ms. The combined results provide little evidence for a broad latency win. Sub-second live speech-end latency remains a target. See the [raw CSV](benchmarks/audit/raw.csv) and [event traces](benchmarks/audit/raw.json). MIT covers the project code. Dependencies and the separately downloaded speech model retain their own licenses.
+Calls fell 8.70%. P50 improved 0.478 ms and P95 improved 2.018 ms within this run. The local path measured 0.365 ms P50. Cross-run optimized P95 worsened by 0.539 ms. The combined results provide little evidence for a broad latency win. Sub-second speech-end latency with live Gemini remains a target. See the [raw CSV](benchmarks/audit/raw.csv) and [event traces](benchmarks/audit/raw.json). MIT covers the project code. Dependencies and the separately downloaded speech model retain their own licenses.

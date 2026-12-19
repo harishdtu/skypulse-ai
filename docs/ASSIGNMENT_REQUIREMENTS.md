@@ -6,12 +6,12 @@ Candidate Harish Vasamsetti, Delhi Technological University. The workspace conta
 |---|---|---|
 |1–3 working concurrent agent, Windows setup|pyproject.toml, demo.ps1, skypulse/core.py|Smoke, test_shutdown, README|
 |4 capture, latest frame, age, changes and coordinates|device.py, core.py, lab.py|test_buffer, test_change, test_coords, smoke.webp|
-|5 speech, partial and final, fallback|audio.py, __main__.py|test_speech, test_late_final, microphone and synthetic probes below|
+|5 speech, partial and final, fallback|audio.py, __main__.py|test_speech, test_late_final, [human command comparison](../benchmarks/human-fast/comparison.csv)|
 |6 versioned state and dispatch validation|core.py Frame, Proposal, Engine|test_rejection, test_screen_guard, test_same_visual_newer_id|
 |7 bounded requests, streaming and recovery|providers.py, core.py model|test_provider.py synthetic SSE, test_busy, test_timeout, test_budget|
 |8 local commands and grounding|providers.py local, Mock and Gemini|test_no_coordinate_fast_path, benchmark fast50|
 |9 actions, verification, dry run|device.py, lab.py, core.py|test_shortcuts, test_dry, test_wait, smoke.webp|
-|10 replacement during capture, speech, planning, queue and verification|core.py invalidate and run, audio.py|test_during_capture, test_barge_in, test_ignores_cancel, test_queue_cancel, test_irrevocable|
+|10 replacement during capture, speech, planning, queue and verification|core.py invalidate and run, audio.py|test_during_capture, test_barge_in, test_ignores_cancel, test_queue_cancel, test_irrevocable, [task 7 acknowledgment](../benchmarks/human-fast/rows.csv)|
 |11 request reduction and usage|core.py count, providers.py|test_dedupe, raw.csv calls and cancelled|
 |12 safety and shutdown|core.py validate, device.py targeted dispatch|test_secret, test_pause, test_retention, SAFETY.md|
 |13–15 fair comparison, 15 cases, performance|bench.py, benchmarks/|test_scenarios, test_nearest_rank, test_tail_threshold, BENCHMARK_REPORT.md|
@@ -28,14 +28,14 @@ Candidate Harish Vasamsetti, Delhi Technological University. The workspace conta
 |Screen capture|PASS|480 × 220 exact match. One run observed 16.77 FPS with 20 requested, another 17.96 while recording|
 |Microphone input|PASS|Realtek index 1 produced 800 signed 16-bit samples at 16 kHz accepted by local Vosk|
 |Streaming STT|PASS|In-memory Windows synthesized speech yielded “click”, “click the”, “click the green”, then “click the green button” and its final result|
-|Human speech through verified action|BLOCKED|No controlled human utterance or live speech latency trial|
+|Human speech through verified action with mock inference|PASS|[Human-fast session](BENCHMARK_REPORT.md#human-speech-with-mock-inference) · 10/10 correct, eight action trials, seven ordinary speech-end latencies under one second. Calibration matched.|
 |Windows action smoke|PASS|Blue, hello, scroll and Green twice received in order via targeted Windows messages|
 |Live multimodal API|BLOCKED|No Gemini key or authorized paid budget. Only synthetic transport tests ran|
 |Sequential and optimized baseline|PASS|450 correct replay scenarios per arm|
 |Interruption and stale rejection|PASS|Queue cancellation and ignored-cancellation tests, 90/90 stale challenges per arm|
 |Benchmarks generated|PASS|Raw CSV and JSON, summary, SVG and report from measured runs|
 |Meaningful aggregate P95 improvement|FAIL|1.88% paired gain misses the 20% goal. Cross-run P95 regressed|
-|Offline tests|PASS|106 passed locally on Python 3.13.3|
+|Offline tests|PASS|123 passed locally on Python 3.13.3|
 |Lint and format|PASS|ruff check and ruff format --check|
 |Type checking|PASS|mypy skypulse, eleven source files|
 |Secret hygiene|PASS|Reviewed staged file list, credential patterns and ignored environment. No known credentials|
@@ -44,7 +44,7 @@ Candidate Harish Vasamsetti, Delhi Technological University. The workspace conta
 
 ## Additional audit evidence
 
-No independently accessible official assignment post was located. The supplied descriptions remain the reference. See [live validation](LIVE_VALIDATION.md), tests/test_audit.py, skypulse/guide.py, external.py, experiments.py and [audit evidence](BENCHMARK_REPORT.md). The redesigned launcher and lab smoke passed with 17.12 FPS observed, and the silent recording pass measured 17.60 FPS. The default audio driver required callback timestamps. External input passed one Notepad smoke. Cloud grounding and human latency remain blocked. Demo preparation is complete, narration remains outstanding.
+No independently accessible official assignment post was located. The supplied descriptions remain the reference. See [live validation](LIVE_VALIDATION.md), tests/test_audit.py, skypulse/guide.py, external.py, experiments.py and [audit evidence](BENCHMARK_REPORT.md). The redesigned launcher and lab smoke passed with 17.12 FPS observed, and the silent recording pass measured 17.60 FPS. The default audio driver required callback timestamps. External input passed one Notepad smoke. The guided voice session used mock inference. Live cloud grounding and Gemini latency remain blocked. Demo preparation is complete, narration remains outstanding.
 
 ## Submission
 

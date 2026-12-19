@@ -1,0 +1,11 @@
+task,scripted_prompt,normalized_exact,outcome_correct
+1,click the green button,True,True
+2,click the blue button,True,True
+3,scroll down,True,True
+4,scroll up,True,True
+5,type hello,True,True
+6,click next and type hello,True,True
+7,actually click green instead,False,True
+8,click the leftmost button,True,True
+9,click the button,True,True
+10,stop,True,True

@@ -1,0 +1,55 @@
+{
+  "config": {
+    "provider": "mock",
+    "profile": "human-fast",
+    "ordinary_model_ms": 50.0,
+    "armed_model_ms": 2000
+  },
+  "complete": true,
+  "calibration_bypassed": false,
+  "correct": 10,
+  "trials": 10,
+  "exact_rate": 0.9,
+  "observed_dispatches": 8,
+  "ordinary_end_ms": {
+    "n": 7,
+    "p50": 203.411,
+    "p95": 307.727
+  },
+  "ordinary_under_1s": 7,
+  "observed_cancel_ack_ms": {
+    "n": 1,
+    "p50": 4.095,
+    "p95": 4.095
+  },
+  "onset_ms": {
+    "n": 8,
+    "p50": 1653.119,
+    "p95": 3352.046
+  },
+  "end_ms": {
+    "n": 8,
+    "p50": 203.411,
+    "p95": 1007.269
+  },
+  "intent_ms": {
+    "n": 8,
+    "p50": 87.266,
+    "p95": 91.539
+  },
+  "verified_ms": {
+    "n": 8,
+    "p50": 273.857,
+    "p95": 1076.242
+  },
+  "final_ms": {
+    "n": 8,
+    "p50": 87.283,
+    "p95": 91.556
+  },
+  "cancellation_ms": {
+    "n": 1,
+    "p50": 0.025,
+    "p95": 0.025
+  }
+}

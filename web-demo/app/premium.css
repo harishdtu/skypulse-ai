@@ -539,3 +539,16 @@ header nav a.brand > .brand-word, header nav a.brand .brand-name { display: inli
 header nav a.brand .brand-name { gap: .22em; }
 header nav a.brand .brand-name b { display: inline; color: #a3fbdf; white-space: nowrap; }
 @media (max-width: 600px) { header nav a.brand { gap: 6px; font-size: 18px; } }
+
+/* Refined workspace controls: semantic accents, restrained surfaces. */
+.targets button { --target-rgb: 132, 174, 255; position: relative; isolation: isolate; min-height: 52px; height: 52px; border-radius: 12px; gap: 10px; font-size: 14px; font-weight: 650; letter-spacing: .01em; color: rgb(var(--target-rgb)); background: linear-gradient(145deg, rgba(var(--target-rgb), .13), rgba(var(--target-rgb), .045)); border: 1px solid rgba(var(--target-rgb), .34); box-shadow: inset 0 1px 0 rgba(255,255,255,.035); transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.targets button.blue { --target-rgb: 132, 174, 255; }
+.targets button.green { --target-rgb: 112, 239, 198; }
+.targets button.next { --target-rgb: 193, 170, 255; }
+.targets button.blue, .targets button.green, .targets button.next { background: linear-gradient(145deg, rgba(var(--target-rgb), .13), rgba(var(--target-rgb), .045)); border-color: rgba(var(--target-rgb), .34); }
+.targets button svg { width: 19px; height: 19px; stroke-width: 1.8; }
+.targets button:hover:not(:disabled) { background: rgba(var(--target-rgb), .18); border-color: rgba(var(--target-rgb), .72); box-shadow: 0 4px 18px rgba(var(--target-rgb), .12); filter: none; transform: translateY(-1px); }
+.targets button:active:not(:disabled) { transform: translateY(0); background: rgba(var(--target-rgb), .25); }
+.targets button:focus-visible { outline: 2px solid rgb(var(--target-rgb)); outline-offset: 3px; }
+@media (max-width: 600px) { .targets button { min-height: 46px; height: 46px; font-size: 12px; gap: 5px; } .targets button svg { width: 15px; height: 15px; } }
+@media (prefers-reduced-motion: reduce) { .targets button { transition: none; } .targets button:hover:not(:disabled) { transform: none; } }

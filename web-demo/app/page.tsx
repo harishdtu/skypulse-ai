@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { Agent, type Target, type Layout } from "../lib/agent";
 import { Voice, engine } from "../lib/speech";
+import visual from "../../benchmarks/gemini-visual/summary.json";
 import published from "../../benchmarks/human-fast/summary.json";
 
 const repo = "https://github.com/harishdtu/skypulse-ai";
@@ -694,7 +695,7 @@ export default function Home() {
                 published.observed_cancel_ack_ms.p50 + " ms",
                 "Cancel acknowledgment",
               ],
-              ["123", "Python tests passed"],
+              ["7/7", "Ordinary actions under 1 s"],
             ].map(([value, label]) => (
               <div key={label}>
                 <b>{value}</b>
@@ -705,6 +706,41 @@ export default function Home() {
           <p>
             Ordinary latency runs from estimated speech end to dispatch (7
             tasks). One cancellation was measured.
+          </p>
+        </section>
+        <section className="card evidence">
+          <div className="bar">
+            <Zap />
+            Live Gemini · Windows
+            <span className="spacer" />
+            <a href={repo + "/blob/main/benchmarks/gemini-visual/summary.json"}>
+              Evidence <ArrowUpRight />
+            </a>
+          </div>
+          <p>
+            Published visual trial · {visual.model} received a screenshot and a
+            text instruction to click the leftmost button. Windows confirmed
+            the click on {visual.actual_target.toUpperCase()}.
+          </p>
+          <div className="results">
+            {[
+              [visual.correct + "/" + visual.trials, "Correct outcome"],
+              [visual.inference_ms + " ms", "Inference"],
+              [visual.intent_ms + " ms", "Intent to dispatch"],
+              [visual.verified_ms + " ms", "Intent to verified"],
+              [String(visual.requests), "API request"],
+              [String(visual.tokens.totalTokenCount), "Total tokens"],
+            ].map(([value, label]) => (
+              <div key={label}>
+                <b>{value}</b>
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+          <p>
+            One trial exceeded one second. General accuracy and voice-to-Gemini
+            latency remain unmeasured. Local commands can skip the cloud round
+            trip. This browser uses mock inference.
           </p>
         </section>
         <section id="how">

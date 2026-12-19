@@ -169,3 +169,11 @@ test("browser denies microphone permission without granting access", async ({
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+test("published Gemini evidence stays separate from human mock timings", async ({ page }) => {
+  const live = page.locator(".evidence").filter({ hasText: "Live Gemini" });
+  await expect(live).toContainText("2827.611 ms");
+  await expect(live).toContainText("voice-to-Gemini");
+  await expect(live).not.toContainText("203.411 ms");
+  await expect(page.locator(".evidence").filter({ hasText: "local Vosk" })).toContainText("203.411 ms");
+});

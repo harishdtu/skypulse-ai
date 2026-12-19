@@ -44,4 +44,4 @@ The default delay is 350 ms. Interrupt, Stale layout and Stop start a five-secon
 
 ## Hosting
 
-The Web demo workflow builds from a repository checkout, including the shared benchmarks/human-fast/summary.json, and publishes only web-demo/out to Pages. The Pages base path is /skypulse-ai. Leave DEMO_BASE_PATH unset for domain-root builds. For optional Vercel hosting authenticate with `npx vercel login`, import the repository, select web-demo as Root Directory and include files outside that root so the shared JSON is available. Never upload a local workspace with private voice sessions or .env files.
+The Web demo workflow builds from a repository checkout, including benchmarks/human-fast/summary.json and benchmarks/gemini-visual/summary.json, and publishes only web-demo/out to Pages. The Pages base path is /skypulse-ai. Leave DEMO_BASE_PATH unset for domain-root builds. For optional Vercel hosting authenticate with `npx vercel login`, import the repository, select web-demo as Root Directory and include files outside that root so the shared JSON is available. Never upload a local workspace with private voice sessions or .env files.

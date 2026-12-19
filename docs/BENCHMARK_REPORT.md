@@ -4,14 +4,31 @@
 |---|---|---|
 |A offline|[900 trials](../benchmarks/audit/report.md)|330 verified current action tasks and 120 correct non-action outcomes per arm|
 |B synthetic|[150 tasks](../benchmarks/audit/analysis.md)|75 vs 50 calls. All 75 tasks per arm passed|
-|C Gemini|[Protocol](LIVE_VALIDATION.md)|Blocked by credential and spend authorization|
+|C Gemini|[Protocol](LIVE_VALIDATION.md)|[1/1 verified Windows click](../benchmarks/gemini-visual/summary.json), guided text and screenshot|
 |D human speech, mock inference|[Sanitized session](../benchmarks/human-fast/summary.json) · [Protocol](LIVE_VALIDATION.md)|10/10 correct outcomes, 9/10 exact normalized transcripts, no calibration bypass|
 |E stress|[300 cases](../benchmarks/audit/stress.csv)|300 correct, including 60 stops. No obsolete actions observed|
 |F Notepad|[Safety boundary](SAFETY.md)|One fresh tab, 120 DPI. Click and hello posted. Visible change rectangle (20,20) to (71,42) in the edit crop|
 
 [Comparison](REGRESSION_COMPARISON.md) · [Stages, intervals and plots](../benchmarks/audit/analysis.md) · [Interpretation](PERFORMANCE_ANALYSIS.md)
 
-A counted 690 vs 630 started attempts, 510 vs 450 returned decisions, 90 vs 90 cancellations, 30 vs 30 retries and 300 vs 360 suppressions including duplicate submissions. Calls divided by 330 verified action tasks including overhead were 2.091 and 1.909. Request counts exclude any billing inference. No live token usage or cost evidence exists.
+A counted 690 vs 630 started attempts, 510 vs 450 returned decisions, 90 vs 90 cancellations, 30 vs 30 retries and 300 vs 360 suppressions including duplicate submissions. Calls divided by 330 verified action tasks including overhead were 2.091 and 1.909. Request counts exclude any billing inference. Replay has no cloud token cost. The separate visual trial recorded token usage only.
+
+## Live Gemini visual grounding
+
+The [sanitized result](../benchmarks/gemini-visual/summary.json) comes from the latest successful guided Windows visual session. Its single row matched the CSV, JSON, summary and local event trace. The earlier pre-request startup failure remains separate. The guide randomized the layout and supplied a screenshot plus “click the leftmost button”. The expected, proposed and received target was **Next**. One request to `gemini-3.1-flash-lite` returned HTTP 200, one parsed response and one verified Windows receipt. Usage was 1,191 input and 32 output tokens, 1,223 total.
+
+|Interval|Observed ms|
+|---|---:|
+|Inference start to first output|2,772.352|
+|Inference start to parsed response|2,772.483|
+|Intent to dispatch|2,827.611|
+|Intent to verified completion|2,889.678|
+
+**The trial exceeded one second.** The inference interval occupied 98.0% of time to dispatch. It includes JPEG preparation, transport and provider work. These timings cannot isolate server compute. Only 0.131 ms separated first output from parsing the complete response. Acting on partial JSON would have saved little and bypassed validation. Local scrolling and explicit text entry avoid that round trip. For visual decisions, concurrent capture keeps checking the workspace while waiting and allows interruption. These two sessions use different inputs and timing origins, so they cannot establish a comparative speedup.
+
+**Capture diagnostics.** The background worker counted 204 failed observations across the entire session, including readiness checks. It clears the frame on exceptions such as foreground loss or geometry changes. The counter stores neither causes nor timestamps. At the configured 20 Hz, 204 failures alone would take about ten seconds, longer than the 2.890-second trial. Most therefore preceded commitment. The exact split and cause are unknown. Of 132 published frames, 127 repeated previous pixels. Commitment used frame 79, inference began on 80, response arrived on 128, dispatch used 130 and verification finished on 132. All required captures succeeded. Transient background errors during the trial cannot be ruled out. Future visual rows record pre-commit and active background failures separately.
+
+This is one successful observation, insufficient to estimate general accuracy or latency percentiles. No integrated live voice-to-Gemini measurement exists. The public sandbox runs mock inference.
 
 ## Human speech with mock inference
 

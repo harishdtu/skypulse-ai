@@ -173,3 +173,31 @@ def test_native_client_mapping():
     d.canvas.winfo_width = lambda: 720
     with pytest.raises(PermissionError):
         d.identity()
+
+
+async def test_capture_errors_split_at_commit_and_completion(visual, monkeypatch):
+    g, _ = visual
+    e = g.e
+
+    async def failed_capture():
+        raise PermissionError
+
+    async def one_cycle(_):
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(e, "observe", failed_capture)
+    monkeypatch.setattr(asyncio, "sleep", one_cycle)
+    with pytest.raises(asyncio.CancelledError):
+        await e.capture()
+    ready(g, monkeypatch)
+    g.begin_visual()
+    with pytest.raises(asyncio.CancelledError):
+        await e.capture()
+    e.pause()
+    with pytest.raises(asyncio.CancelledError):
+        await e.capture()
+    g.tick()
+    row = g.rows[0]
+    assert row["capture_errors_before_commit"] == 1
+    assert row["capture_errors_during_trial"] == 1
+    assert row["usage"]["capture_errors"] == 3

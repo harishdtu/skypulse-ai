@@ -79,6 +79,7 @@ class Guide:
         self.stable = None
         self.ready = False
         self.visual_version = 0
+        self.preflight_errors = 0
         self.last = 0
         self.base = e.d.received
         self.offset = e.d.lab.offset
@@ -297,6 +298,7 @@ class Guide:
             return
         e = self.e
         self.base = e.d.received
+        self.preflight_errors = e.count["capture_errors"]
         e.visual_frame = e.frame
         boxes = e.d.lab.boxes()
         e.visual_target = min(boxes, key=lambda n: boxes[n][0])
@@ -468,6 +470,8 @@ class Guide:
             )
             if self.live:
                 row.update(
+                    capture_errors_before_commit=self.preflight_errors,
+                    capture_errors_during_trial=e.count["visual_capture_errors"],
                     model=api.model,
                     requests=api.requests,
                     http_responses=api.responses,

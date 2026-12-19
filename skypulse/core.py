@@ -186,6 +186,8 @@ class Engine:
             except Exception:
                 self.frame = None
                 self.count["capture_errors"] += 1
+                if self.visual_frame is not None and not self.done.is_set():
+                    self.count["visual_capture_errors"] += 1
             await asyncio.sleep(max(0, 1 / self.fps - (now() - start)))
 
     def start(self):

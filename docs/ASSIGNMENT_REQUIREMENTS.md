@@ -30,12 +30,12 @@ Candidate Harish Vasamsetti, Delhi Technological University. The workspace conta
 |Streaming STT|PASS|In-memory Windows synthesized speech yielded “click”, “click the”, “click the green”, then “click the green button” and its final result|
 |Human speech through verified action with mock inference|PASS|[Human-fast session](BENCHMARK_REPORT.md#human-speech-with-mock-inference) · 10/10 correct, eight action trials, seven ordinary speech-end latencies under one second. Calibration matched.|
 |Windows action smoke|PASS|Blue, hello, scroll and Green twice received in order via targeted Windows messages|
-|Live multimodal API|BLOCKED|No Gemini key or authorized paid budget. Only synthetic transport tests ran|
+|Live multimodal API|PASS|providers.py, core.py, guide.py, test_visual.py and [one verified live Windows trial](../benchmarks/gemini-visual/summary.json) with HTTP 200|
 |Sequential and optimized baseline|PASS|450 correct replay scenarios per arm|
 |Interruption and stale rejection|PASS|Queue cancellation and ignored-cancellation tests, 90/90 stale challenges per arm|
 |Benchmarks generated|PASS|Raw CSV and JSON, summary, SVG and report from measured runs|
 |Meaningful aggregate P95 improvement|FAIL|1.88% paired gain misses the 20% goal. Cross-run P95 regressed|
-|Offline tests|PASS|123 passed locally on Python 3.13.3|
+|Offline tests|PASS|138 passed locally on Python 3.13.3|
 |Lint and format|PASS|ruff check and ruff format --check|
 |Type checking|PASS|mypy skypulse, eleven source files|
 |Secret hygiene|PASS|Reviewed staged file list, credential patterns and ignored environment. No known credentials|
@@ -44,8 +44,8 @@ Candidate Harish Vasamsetti, Delhi Technological University. The workspace conta
 
 ## Additional audit evidence
 
-No independently accessible official assignment post was located. The supplied descriptions remain the reference. See [live validation](LIVE_VALIDATION.md), tests/test_audit.py, skypulse/guide.py, external.py, experiments.py and [audit evidence](BENCHMARK_REPORT.md). The redesigned launcher and lab smoke passed with 17.12 FPS observed, and the silent recording pass measured 17.60 FPS. The default audio driver required callback timestamps. External input passed one Notepad smoke. The guided voice session used mock inference. Live cloud grounding and Gemini latency remain blocked. Demo preparation is complete, narration remains outstanding.
+No independently accessible official assignment post was located. The supplied descriptions remain the reference. See [live validation](LIVE_VALIDATION.md), tests/test_audit.py, skypulse/guide.py, external.py, experiments.py and [audit evidence](BENCHMARK_REPORT.md). The redesigned launcher and lab smoke passed with 17.12 FPS observed, and the silent recording pass measured 17.60 FPS. The default audio driver required callback timestamps. External input passed one Notepad smoke. The guided voice session used mock inference. The single live screenshot and text trial took 2,827.611 ms to dispatch. Integrated live voice-to-Gemini remains unmeasured. Demo preparation is complete, narration remains outstanding.
 
 ## Submission
 
-Verify the latest Windows workflow on GitHub. Use the public repository URL, the reviewed recording link and the benchmark report in the official challenge form. Include the candidate's name and institution. Identify the demo model as mock and the benchmark as text replay. No submission portal or deadline was supplied. No application was submitted on the candidate's behalf.
+Verify the latest Windows workflow on GitHub. Use the public repository URL, the reviewed recording link and the benchmark report in the official challenge form. Include the candidate's name and institution. Separate browser mock, offline replay, human speech with mock inference and the live visual trial. No submission portal or deadline was supplied. No application was submitted on the candidate's behalf.

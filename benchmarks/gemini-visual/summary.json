@@ -1,0 +1,41 @@
+{
+  "provider": "Gemini",
+  "model": "gemini-3.1-flash-lite",
+  "budget": 1,
+  "input": "guided text and Windows workspace screenshot",
+  "instruction": "click the leftmost button",
+  "correct": 1,
+  "trials": 1,
+  "requests": 1,
+  "http_responses": 1,
+  "http_status": 200,
+  "parsed_responses": 1,
+  "expected_target": "next",
+  "proposed_target": "next",
+  "actual_target": "next",
+  "action_source": "Gemini",
+  "receipts": 1,
+  "passed": true,
+  "first_output_ms": 2772.352,
+  "inference_ms": 2772.483,
+  "intent_ms": 2827.611,
+  "verified_ms": 2889.678,
+  "tokens": {
+    "promptTokenCount": 1191,
+    "candidatesTokenCount": 32,
+    "totalTokenCount": 1223
+  },
+  "session": {
+    "frames": 132,
+    "identical": 127,
+    "capture_errors": 204
+  },
+  "capture_errors_by_phase": null,
+  "frame_ids": {
+    "commit": 79,
+    "inference": 80,
+    "response": 128,
+    "dispatch": 130,
+    "verified": 132
+  }
+}

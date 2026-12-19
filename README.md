@@ -1,6 +1,17 @@
 # SkyPulse AI
 **Real-time interruptible computer-use agent** · Harish Vasamsetti · Delhi Technological University
 
+**[Open the interactive demo](https://harishdtu.github.io/skypulse-ai/)** · [Browser implementation and tests](web-demo/README.md) · No installation or API key required.
+
+In Chrome, hold **Hold to talk**, allow microphone access and say “Click the green button.” Release to finish. If the permission prompt interrupts the first attempt, press again. You can also type commands or choose **All 10 commands**.
+
+1. Run “Click next and type hello” to see a two-step action.
+2. Select **Interrupt → Start Blue → Replace with Green** within five seconds. Check the cancellation count.
+3. Select **Stale layout → Plan click → Swap now** and wait for the rejection.
+4. Select **Clarify → Ask agent** and choose a target. Try **Stop → Start action**, then **Emergency stop** or Escape. Resume when ready.
+
+The Next.js demo uses browser Web Speech recognition, which may send audio to the browser’s speech service. Its TypeScript agent controls only the virtual desktop using simulated inference. It ports intent revisions, cancellation and dispatch checks. It does not capture or drive your computer. Browser timings start at intent submission. Published Windows results are historical and labeled separately. The native Python application below uses Vosk, screen capture and Windows input.
+
 A person changes their mind while a model is still deciding where to click. Which command wins? SkyPulse keeps observing a Windows workspace during inference, invalidates superseded plans and checks the pixels again at dispatch. Every lab action passes a final revision, focus, identity, geometry and pixel check. A separate opt-in Windows smoke test targets a fresh Notepad document.
 
 **123 offline tests · 90/90 stale challenges handled per architecture · 330 verified action tasks per arm.** The new Windows replay measured 43.945 vs 43.467 ms median dispatch. Repeated synthetic clicks used 33.3% fewer requests.

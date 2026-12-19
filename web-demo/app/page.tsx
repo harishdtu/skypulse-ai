@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect, useSyncExternalStore } from "react";
+import { useState, useRef, useEffect, useSyncExternalStore, useId } from "react";
 import {
   Activity,
   ArrowUpRight,
@@ -107,17 +107,18 @@ const durations = (values: number[], percent: number) =>
     : "—";
 
 function PulseMark() {
+  const gradientId = useId();
   return (
     <svg className="pulse-mark" viewBox="0 0 52 52" fill="none" aria-hidden="true">
       <defs>
-        <linearGradient id="pulse-ink" x1="0" y1="0" x2="52" y2="52">
+        <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="52" y2="52">
           <stop stopColor="#9FFFE0" />
           <stop offset=".55" stopColor="#72D7FF" />
           <stop offset="1" stopColor="#BDA7FF" />
         </linearGradient>
       </defs>
-      <rect x="2.5" y="2.5" width="47" height="47" rx="15" fill="#091524" stroke="url(#pulse-ink)" strokeOpacity=".48"/>
-      <path d="M9 27h9l5-12 6 23 5-11h9" stroke="url(#pulse-ink)" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"/>
+      <rect x="2.5" y="2.5" width="47" height="47" rx="15" fill="#091524" stroke={`url(#${gradientId})`} strokeOpacity=".48"/>
+      <path d="M9 27h9l5-12 6 23 5-11h9" stroke={`url(#${gradientId})`} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"/>
       <circle cx="43" cy="27" r="2.3" fill="#A6FFE2"/>
     </svg>
   );
@@ -325,7 +326,7 @@ export default function Home() {
         <nav>
           <a className="brand" href="#">
             <span className="brand-glyph"><PulseMark /></span>
-            <span className="brand-word">SkyPulse <b>AI</b><small>INTELLIGENT SYSTEMS</small></span>
+            <span className="brand-word"><span className="brand-name">SkyPulse <b>AI</b></span><small>INTELLIGENT SYSTEMS</small></span>
           </a>
           <span className="nav-edition">EXPERIMENTAL LAB <span className="edition-dot" /></span>
           <a href="#how" className="navlink">

@@ -48,7 +48,8 @@ nav .brand { gap: 10px; letter-spacing: -.08em; font-size: 23px; font-weight: 75
   margin-right: 0;
 }
 .brand .pulse-mark { width: 45px; height: 45px; filter: drop-shadow(0 0 13px #80ffce22); }
-.brand-word { display: inline-flex; flex-direction: column; gap: 0; line-height: 1.06; }
+.brand .brand-word { display: inline-flex; flex-direction: column; gap: 0; line-height: 1.06; width: auto; height: auto; background: none; box-shadow: none; margin: 0; align-items: flex-start; }
+.brand-name { white-space: nowrap; display: block; }
 .brand-word b { color: #a3fbdf; }
 .brand-word small {
   margin-top: 6px;

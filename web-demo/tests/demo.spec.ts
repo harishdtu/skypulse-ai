@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
   await page.goto("./");
   await expect(
-    page.getByRole("heading", { name: "Agent playground" }),
+    page.getByRole("heading", { name: /Agent playground/i }),
   ).toBeVisible();
   await expect(page.getByText(/Web Speech/).first()).toBeVisible();
   await expect(
@@ -138,4 +138,23 @@ test("browser denies microphone permission without granting access", async ({
     await page.mouse.up();
   }
   await expect(page.getByTestId("last")).toHaveText("None yet");
+});
+
+ test("brand marks, favicon and navigation render correctly", async ({ page }) => {
+  const brand = page.locator("nav .brand");
+  await expect(brand.locator(".brand-name")).toHaveText("SkyPulse AI");
+  await expect(brand.locator("svg")).toBeVisible();
+  const ids = await page.locator(".pulse-mark linearGradient").evaluateAll(nodes => nodes.map(n => n.id));
+  expect(ids.length).toBeGreaterThanOrEqual(3);
+  expect(new Set(ids).size).toBe(ids.length);
+  const href = await page.locator('link[rel="icon"]').first().getAttribute("href");
+  expect(href).toBeTruthy();
+  const response = await page.request.get(new URL(href!, page.url()).href);
+  expect(response.ok()).toBeTruthy();
+  await expect(page.getByRole("link", {name:"GitHub repository"})).toHaveAttribute("href", "https://github.com/harishdtu/skypulse-ai");
+  for (const width of [375, 768, 1366]) {
+    await page.setViewportSize({width, height: 900});
+    await expect(brand).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });

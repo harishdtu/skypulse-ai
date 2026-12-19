@@ -9,6 +9,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-final.ps1 human
 
 ## D · human voice with local mock
 
+The original **human** profile keeps the two-second delay per mock inference. **human-fast** sets 50 ms per ordinary mock inference, including the replacement. The armed Blue request still waits two seconds. Both use real microphone capture and local Vosk. Scroll and text bypass inference in both. These are configured delays, not measured cloud latencies. Never pool the profiles. The dashboard and output config identify each run.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-final.ps1 human-fast -Mic 1 -Accent in
+```
+
 Keep the panel foreground. Check the displayed device and dBFS meter while speaking. Select a device with -Mic 1 or another index from .venv/Scripts/python -m sounddevice. Human mode uses 16 kHz mono PCM16 and a fixed Vosk grammar shared by all trials, including unknown and distractor phrases. It never narrows the grammar to the current target. This is constrained command recognition. Do not compare it directly with unrestricted dictation.
 
 US English is the default. For Indian English install the [official lightweight model](https://alphacephei.com/vosk/models) once if missing.
@@ -23,7 +29,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-final.ps1 human -Mic 
 
 **Practice first.** Wait for the microphone to be ready, hold the button, say “click the green button”, then release. This practice step cannot dispatch actions and is excluded from measurements. Repeat until recognized. If the level stays flat while speaking, check hardware mute, Windows microphone permissions and the selected input. If CLIP appears, reduce gain. Try the other model if needed. At MIC READY press and hold, wait for SPEAK NOW, then speak. The display shows the expected and decoded phrases. If a usable transcript differs, retry or select **Continue without calibration**. This starts the same ten tasks without credit for practice. Silent, unknown or disconnected inputs cannot bypass calibration. The local calibration.json records each decision, rows identify the active choice and calibration_bypassed in the summary flags any bypass.
 
-**Measured prompts** — say the first command again. Hold once per prompt, release after the last word and wait for the next prompt. On task seven click Arm replacement once and press Hold as soon as the request is active. If the two-second window expires the replacement will count as a failure. If the agent stops early, click Start to continue. Wait for Finished after task ten.
+**Measured prompts** — say the first command again. Hold once per prompt, release after the last word and wait for the next prompt. On task seven read the replacement phrase first, click Arm replacement once, then immediately press and hold while the countdown is visible. The press invalidates the pending instruction. Say the replacement after SPEAK NOW. You do not need to finish speaking within two seconds. If Blue dispatches before the press, the task fails. On task nine say “click the button” with no color and wait for the tenth prompt. If an early Stop is recognized, the agent stays paused. Press Start explicitly and speak the displayed remaining command. An earlier failure is never erased. Wait for Finished after task ten.
 
 1. click the green button
 2. click the blue button
@@ -36,7 +42,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-final.ps1 human -Mic 
 9. click the button
 10. stop
 
-The ignored live-number directory contains rows.csv, rows.json, summary.json and a local comparison.csv with expected, decoded and normalized commands. No audio is saved. Keep this directory private. A completed run always has ten rows including silent or failed attempts. Closing early records remaining slots separately in incomplete.json. Never count those as human attempts. The stop and clarification tasks have no action latency. Only correct tasks contribute to latency percentiles. observed_dispatches also counts failed actions. Timings remain null where the corresponding event was absent. Normalization handles case, spacing, punctuation and the Indian model's “left most” spelling. The multi-step “and” connector is converted only for execution. Receipt count, order, revision, verification and scroll direction must match. Task seven additionally checks cancellation of the active request.
+The ignored live-number directory contains rows.csv, rows.json, summary.json and a local comparison.csv with expected, decoded and normalized commands. No audio is saved. Keep this directory private. A completed run always has ten rows including silent or failed attempts. The guide checkpoints pending slots in incomplete.json until all ten attempts are recorded. Closing an unfinished session once leaves it open to finish pending speech. Close again to abandon the remaining slots. They stay separate from measured trials. Never count those as human attempts. The stop and clarification tasks have no action latency. Only correct tasks contribute to latency percentiles. observed_dispatches also counts failed actions. Timings remain null where the corresponding event was absent. Normalization handles case, spacing, punctuation and the Indian model's “left most” spelling. The multi-step “and” connector is converted only for execution. Receipt count, order, revision, verification and scroll direction must match. Task seven additionally checks cancellation of the active request.
 
 Press starts buffering independently of voice activity. Up to eight prior blocks (400 ms in guided mode) and about 200–250 ms after release protect word boundaries. Internal decoder endpoints are combined until release. RMS is used to locate speech boundaries rather than to discard quiet PTT blocks. Cancellation latency starts at press. Keep the window focused and use only the displayed phrases.
 
@@ -64,3 +70,10 @@ The adapter targets the [stable multimodal model](https://ai.google.dev/gemini-a
 ## F · external smoke
 
 Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-final.ps1 external` to approve a fresh temporary Windows Notepad document. Leave it foreground and untouched. Hold Escape to abort. Check that hello appears and discard the tab without saving. A small empty file may remain in the system temporary directory. No existing document should be selected. Unexpected focus, unsupported editors and changed geometry fail closed.
+
+
+### Reading the timing evidence
+
+The summary retains end_ms for all successful timed actions. ordinary_end_ms and ordinary_under_1s separately summarize successful ordinary action tasks 1–6 and 8. Clarification and Stop have no dispatch latency. The trial rows include actual lab receipt events, a failure reason, profile and configured delays. Historical rows lacked these details.
+
+For task 7 cancellation_ms measures PTT press to intent invalidation on a successful interruption. cancellation_ack_ms measures press to the armed mock coroutine observing cancellation, correlated by request ID. observed_cancel_ack_ms reports acknowledgments even if the replacement later fails. Missing cancellation events remain null. A click already posted cannot be undone. These metrics say nothing about a cloud request's billing or termination.

@@ -1,5 +1,5 @@
 param(
- [ValidateSet("offline","voice","human","live","visual","external","bench","check","smoke")]
+ [ValidateSet("offline","voice","human","human-fast","live","visual","external","bench","check","smoke")]
  [string]$Mode="offline",
  [int]$Budget=0,
  [int]$Mic=-1,
@@ -13,7 +13,7 @@ if ($Accent -eq "in") {$model=".venv/vosk-model-small-en-in-0.4"}
 if (!(Test-Path $python)) {throw "Create .venv with Python 3.13 first. See README."}
 & $python -c "import tkinter,PIL,aiohttp,sounddevice,vosk,skypulse"
 if ($LASTEXITCODE) {throw "Install requirements-win.txt first."}
-$options=@("-m","skypulse","--execute","--delay","1","--trace")
+$options=@("-m","skypulse","--execute","--trace")
 switch ($Mode) {
  "check" {
    & $python -m pip check
@@ -30,10 +30,11 @@ switch ($Mode) {
    exit $LASTEXITCODE
  }
  "smoke" {$options+="--smoke"}
- {$_ -in @("voice","human")} {
+ {$_ -in @("voice","human","human-fast")} {
    if (!(Test-Path $model)) {throw "Install Vosk model as shown in README."}
    $options+=@("--voice",$model,"--ptt")
    if ($Mic -ge 0) {$options+=@("--mic",$Mic)}
+   if ($Mode -eq "human-fast") {$options+=@("--guide","--delay","0.05")}
    if ($Mode -eq "human") {$options+=@("--guide","--delay","2")}
  }
  {$_ -in @("live","visual")} {
@@ -42,5 +43,6 @@ switch ($Mode) {
    if ($Mode -eq "visual") {$options+="--guide"}
  }
 }
+if ($Mode -notin @("human","human-fast")) {$options+=@("--delay","1")}
 & $python @options
 exit $LASTEXITCODE

@@ -12,7 +12,7 @@ from skypulse.audio import Speech, Vosk, levels, normalize
 from skypulse.bench import until
 from skypulse.core import Engine
 from skypulse.device import Replay
-from skypulse.guide import TASKS, Guide
+from skypulse.guide import TASKS, Guide, VoiceMock
 from skypulse.providers import Mock
 
 
@@ -269,3 +269,92 @@ async def test_guided_preroll_and_cue(practice, monkeypatch):
     await v.push_block(decoder, 0.5, b"x", h)
     assert v.mic_cue(False) == "SPEAK NOW"
     assert chunks == [bytes(range(2, 10)) + b"x"] and v.t["preroll_ms"] == 400 and not h
+
+
+async def complete_first_six(g):
+    start(g)
+    for phrase, _ in TASKS[:6]:
+        utter(g, phrase)
+        await asyncio.wait_for(g.e.done.wait(), 2)
+        g.tick()
+    assert len(g.rows) == 6
+
+
+async def test_interruption_press_ack_and_fast_profile(practice):
+    g = practice
+    g.e.provider = VoiceMock(0.05)
+    g = Guide(g.e, g.voice, False, calibrate=True)
+    await complete_first_six(g)
+    g.arm()
+    await until(lambda: g.e.provider.started is not None)
+    assert "Hold NOW" in g.tick()
+    v = g.voice
+    v.press()
+    uid = v.uid
+    assert g.e.count["cancelled"] == 1 and v.active_call
+    await until(lambda: g.e.provider.cancelled_at is not None)
+
+    class Decoder:
+        def push(self, data, finish):
+            return TASKS[6][0], finish
+
+    v.release()
+    v.rms = v.peak = 900
+    await v.push_block(Decoder(), v.release_at + 0.3, b"fixture", deque())
+    await asyncio.wait_for(g.e.done.wait(), 2)
+    g.tick()
+    assert v.uid == uid and g.rows[6]["passed"]
+    assert g.rows[6]["actions"] == ["green"]
+    assert g.rows[6]["cancellation_ack_ms"] >= g.rows[6]["cancellation_ms"] >= 0
+    assert g.e.provider.delay == 0.05
+    report = json.loads((g.out / "summary.json").read_text())
+    assert report["config"] == dict(
+        profile="human-fast", provider="mock", ordinary_model_ms=50, armed_model_ms=2000
+    )
+    assert report["ordinary_end_ms"]["n"] == 6 and report["end_ms"]["n"] == 7
+
+
+async def test_missed_window_early_stop_and_close(practice):
+    g = practice
+    await complete_first_six(g)
+    g.arm()
+    await g.e.done.wait()
+    for phrase in (TASKS[6][0], TASKS[7][0], "stop"):
+        utter(g, phrase)
+        await g.e.done.wait()
+        prompt = g.tick()
+    assert g.rows[6]["actions"] == ["blue", "green"]
+    assert g.rows[6]["cancellation_ms"] is None and not g.rows[6]["passed"]
+    assert not g.rows[8]["passed"] and not g.rows[8]["exact"]
+    assert "10/10: stop" in prompt and not g.e.enabled
+    assert not g.request_close()
+    assert json.loads((g.out / "incomplete.json").read_text()) == [
+        dict(task=10, status="not_attempted")
+    ]
+    g.e.enabled = True
+    utter(g, "stop")
+    assert g.request_close()
+    g.finish()
+    summary = json.loads((g.out / "summary.json").read_text())
+    assert summary["complete"] and summary["trials"] == 10 and summary["correct"] == 8
+    assert summary["cancellation_ms"]["n"] == 0 and g.rows[-1]["passed"]
+    assert not (g.out / "incomplete.json").exists()
+
+
+async def test_close_while_final_transcript_pending(practice):
+    g = practice
+    await complete_first_six(g)
+    g.arm()
+    await until(lambda: g.e.request)
+    for phrase, _ in TASKS[6:9]:
+        utter(g, phrase)
+        await g.e.done.wait()
+        g.tick()
+    g.voice.begin(1)
+    g.voice.busy = True
+    assert not g.request_close() and len(g.rows) == 9
+    g.voice.transcript("stop", True)
+    assert "Finished 10/10" in g.tick()
+    assert g.request_close()
+    g.finish()
+    assert len(json.loads((g.out / "rows.json").read_text())) == 10

@@ -166,6 +166,7 @@ class Speech:
         self.final_text = ""
         self.noise = 80.0
         self.active_call = False
+        self.interrupted_request: int | None = None
         self.clock_source = "unknown"
         self.state = "off"
         self.v = -1
@@ -201,6 +202,10 @@ class Speech:
         self.press_version = self.e.version
         self.held = self.busy = True
         self.pressed_at = monotonic()
+        if self.grammar and self.e.request is not None:
+            # A PTT press is itself an interrupt. Do not race the next PCM callback.
+            self.begin(self.pressed_at)
+            self.press_version = self.e.version
         self.release_at = None
         self.last_peak = 0
         self.problem = ""
@@ -214,6 +219,7 @@ class Speech:
         self.receipts = getattr(self.e.d, "received", 0)
         self.active_cancelled = self.e.count["cancelled"]
         self.uid += 1
+        self.interrupted_request = self.e.request
         self.active_call = self.e.request is not None
         self.e.invalidate()
         self.e.done.set()
@@ -264,7 +270,8 @@ class Speech:
                 self.pressed_at = None
                 history.clear()
                 return
-            self.begin(self.pressed_at)
+            if self.v != self.press_version:
+                self.begin(self.pressed_at)
             self.t["press"] = self.pressed_at
             self.spoken = False
             self.recording = True

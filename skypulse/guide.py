@@ -1,12 +1,14 @@
 """Guided trials with local command grammar comparisons. Never persist audio."""
 
+import asyncio
 import csv
 import json
 from pathlib import Path
-from time import time_ns
+from time import monotonic, time_ns
 
 from .audio import normalize
 from .bench import percentile
+from .providers import Mock
 
 NOVEL = "click the leftmost button"
 TASKS = [
@@ -27,6 +29,41 @@ def latency(t, start, end):
     if start in t and end in t:
         return round(1000 * (t[end] - t[start]), 3)
     return None
+
+
+class VoiceMock(Mock):
+    """Only the armed request uses the interruption delay."""
+
+    def __init__(self, delay):
+        super().__init__(delay)
+        self.arm_version: int | None = None
+        self.engine = None
+        self.started: float | None = None
+        self.cancelled_at: float | None = None
+        self.arm_request: int | None = None
+
+    def arm(self, engine):
+        self.engine = engine
+        self.arm_version = engine.version
+
+    async def infer(self, image, text, first, usage):
+        if self.engine is None or self.engine.version != self.arm_version:
+            return await super().infer(image, text, first, usage)
+        self.arm_request = self.engine.request
+        self.started = monotonic()
+        try:
+            return await Mock(2.0).infer(image, text, first, usage)
+        except asyncio.CancelledError:
+            self.cancelled_at = monotonic()
+            raise
+        finally:
+            self.engine = None
+
+
+def stats(values):
+    return dict(
+        n=len(values), p50=percentile(values, 0.5), p95=percentile(values, 0.95)
+    )
 
 
 class Guide:
@@ -58,6 +95,18 @@ class Guide:
                 "click the red button",
             ]
         self.armed = False
+        self.close_warning = False
+        self.config: dict[str, object] = {"provider": "Gemini" if live else "mock"}
+        if not live:
+            delay = e.provider.delay
+            self.config.update(
+                profile={0.05: "human-fast", 2.0: "human"}.get(delay, "custom"),
+                ordinary_model_ms=delay * 1000,
+                armed_model_ms=2000
+                if isinstance(e.provider, VoiceMock)
+                else delay * 1000,
+            )
+
         self.calibrations: list[dict] = []
 
     def can_start(self, *, bypass=False):
@@ -127,6 +176,7 @@ class Guide:
         self.voice.raw_final = ""
         self.last = self.voice.final_id
         self.voice.practice = False
+        self.checkpoint()
         self.voice.final_text = ""
         self.base = self.e.d.received
         self.offset = self.e.d.lab.offset
@@ -142,10 +192,27 @@ class Guide:
             return self.armed and (self.e.request is not None or self.e.done.is_set())
         return self.e.done.is_set()
 
+    def request_close(self):
+        if self.guided and self.calibrations:
+            if not self.voice.practice:
+                self.tick()
+            if len(self.rows) < len(self.tasks) and not self.close_warning:
+                self.close_warning = True
+                return False
+        return True
+
     def finish(self):
         if self.guided and not self.voice.practice:
             self.tick()
-        if self.guided and not self.voice.practice and len(self.rows) < len(self.tasks):
+        self.checkpoint()
+
+    def checkpoint(self):
+        if not self.guided or not self.calibrations:
+            return
+        path = self.out / "incomplete.json"
+        if len(self.rows) == len(self.tasks):
+            path.unlink(missing_ok=True)
+        else:
             pending = [
                 {
                     "task": j + 1,
@@ -156,7 +223,7 @@ class Guide:
                 }
                 for j in range(len(self.rows), len(self.tasks))
             ]
-            (self.out / "incomplete.json").write_text(json.dumps(pending, indent=2))
+            path.write_text(json.dumps(pending, indent=2))
 
     def arm(self):
         if (
@@ -167,9 +234,12 @@ class Guide:
             and self.e.enabled
             and not self.armed
         ):
+            self.close_warning = False
             self.armed = True
             self.e.cache = None
             self.e.submit("click blue")
+            if isinstance(self.e.provider, VoiceMock):
+                self.e.provider.arm(self.e)
 
     def tick(self):
         e = self.e
@@ -188,7 +258,6 @@ class Guide:
             and e.done.is_set()
             and (self.live or self.voice.final_id == self.voice.uid)
         ):
-            self.last = self.voice.final_id
             if s == NOVEL:
                 expected = [min(e.d.lab.boxes(), key=lambda n: e.d.lab.boxes()[n][0])]
             status = (
@@ -223,6 +292,36 @@ class Guide:
                 if self.live or self.voice.final_version == e.version
                 else self.voice.t
             )
+            cancel_ms = None
+            ack_ms = None
+            if (
+                i == 6
+                and self.voice.active_call
+                and e.count["cancelled"] > self.voice.active_cancelled
+            ):
+                trigger = "press" if "press" in t else "speech_start"
+                cancel_ms = latency(t, trigger, "invalidated")
+                provider = e.provider
+                if isinstance(provider, VoiceMock):
+                    if (
+                        provider.cancelled_at is not None
+                        and provider.arm_request == self.voice.interrupted_request
+                    ):
+                        ack_ms = round(1000 * (provider.cancelled_at - t[trigger]), 3)
+                    else:
+                        passed = False
+                        cancel_ms = None
+            receipts = e.d.received - self.base
+            failure = ""
+            if not passed:
+                if i == 6 and cancel_ms is None:
+                    failure = "armed request was not cancelled"
+                elif not self.live and self.voice.final_text != s:
+                    failure = "transcript mismatch"
+                elif e.status != status:
+                    failure = f"expected {status}, got {e.status}"
+                else:
+                    failure = "receipt, revision or verification mismatch"
             if self.guided:
                 self.comparison.append(
                     dict(
@@ -240,6 +339,10 @@ class Guide:
                     comparison.writeheader()
                     comparison.writerows(self.comparison)
             row = dict(
+                config=self.config,
+                failure=failure,
+                actions=e.d.lab.history[-receipts:] if self.guided and receipts else [],
+                cancellation_ack_ms=ack_ms,
                 calibration_bypassed=self.calibrations[-1]["bypassed"]
                 if self.calibrations
                 else None,
@@ -261,18 +364,29 @@ class Guide:
                 verified_ms=latency(
                     t, "speech_end" if not self.live else "commit", "verified"
                 ),
-                cancellation_ms=latency(
-                    t, "press" if "press" in t else "speech_start", "invalidated"
-                )
-                if self.voice.active_call
-                else None,
+                cancellation_ms=cancel_ms,
                 intent_ms=latency(t, "commit", "first_dispatch"),
                 times=t.copy(),
                 usage=dict(e.count),
                 stages=e.metrics(),
             )
             self.rows.append(row)
+            ordinary = [
+                r["end_ms"]
+                for r in self.rows
+                if r["task"] != 7 and r["passed"] and r["end_ms"] is not None
+            ]
             summary = {
+                "config": self.config,
+                "ordinary_end_ms": stats(ordinary),
+                "ordinary_under_1s": sum(v < 1000 for v in ordinary),
+                "observed_cancel_ack_ms": stats(
+                    [
+                        r["cancellation_ack_ms"]
+                        for r in self.rows
+                        if r["cancellation_ack_ms"] is not None
+                    ]
+                ),
                 "calibration_bypassed": any(c["bypassed"] for c in self.calibrations)
                 if self.calibrations
                 else None,
@@ -302,17 +416,24 @@ class Guide:
                     "p50": percentile(values, 0.5),
                     "p95": percentile(values, 0.95),
                 }
-            (self.out / "summary.json").write_text(json.dumps(summary, indent=2))
             (self.out / "rows.json").write_text(json.dumps(self.rows, indent=2))
             with (self.out / "rows.csv").open("w", newline="") as f:
                 writer = csv.DictWriter(f, list(row))
                 writer.writeheader()
                 writer.writerows(self.rows)
+            temporary = self.out / "summary.tmp"
+            temporary.write_text(json.dumps(summary, indent=2))
+            temporary.replace(self.out / "summary.json")
+            self.last = self.voice.final_id
+            self.checkpoint()
+            self.close_warning = False
             self.base = e.d.received
             self.offset = e.d.lab.offset
-            return "Recorded"
+            return self.tick()
+        if self.close_warning and not self.voice.busy and e.done.is_set() and e.enabled:
+            return f"{i + 1}/10  Remaining: {s}. Continue or close again to save an incomplete run."
         if self.voice.busy:
-            return (
+            return f"{i + 1}/{len(self.tasks)}   {s}   " + (
                 "Listening - release after speaking"
                 if self.voice.held
                 else "Finishing recognition - wait"
@@ -322,11 +443,14 @@ class Guide:
                 "Missed cancellation. Hold and say replacement to record this failure."
             )
         if i == 6 and self.armed and e.request is not None:
+            if isinstance(e.provider, VoiceMock) and e.provider.started is not None:
+                remaining = max(0.0, 2.0 + e.provider.started - monotonic())
+                return f"7/10  Press Hold NOW ({remaining:.1f}s left) then say: {s}"
             return "7/10   Hold NOW: " + s
         if not e.done.is_set():
             return "Waiting for action verification - please wait"
         if not e.enabled:
-            return "Paused. Click Start to continue."
+            return f"Paused. Click Start to resume trial {i + 1}/{len(self.tasks)}: {s}. Close twice to exit early."
         prefix = (
             "Arm replacement then speak"
             if i == 6

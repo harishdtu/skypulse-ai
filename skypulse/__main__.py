@@ -15,7 +15,7 @@ from .audio import Speech, input_devices
 from .bench import percentile
 from .core import Engine
 from .device import Desktop
-from .guide import Guide
+from .guide import Guide, VoiceMock
 from .lab import H, W
 from .providers import Gemini, Mock
 
@@ -60,6 +60,8 @@ async def app(a):
         return item
 
     mode = "LIVE Gemini" if a.live else "MOCK • pixel grounding"
+    if a.guide and not a.live:
+        mode = f"Voice mock {1000 * a.delay:g} ms | arm 2000 ms"
     label(
         root,
         "SkyPulse   /   " + mode + ("   DRY RUN" if not a.execute else "   OS INPUT"),
@@ -85,7 +87,9 @@ async def app(a):
     draw()
     e = Engine(
         d,
-        Gemini(a.budget, a.quality) if a.live else Mock(a.delay),
+        Gemini(a.budget, a.quality)
+        if a.live
+        else (VoiceMock(a.delay) if a.guide else Mock(a.delay)),
         fps=a.fps,
         dry=not a.execute,
     )
@@ -97,6 +101,8 @@ async def app(a):
 
     def resume():
         if not e.enabled:
+            if guide and not guide.live:
+                guide.tick()
             e.enabled = True
             e.status = "ready"
 
@@ -177,8 +183,9 @@ async def app(a):
 
     def close():
         nonlocal closing
-        if guide:
-            guide.finish()
+        if guide and not guide.request_close():
+            voice.release()
+            return
         closing = True
         e.pause()
 
@@ -195,6 +202,8 @@ async def app(a):
     try:
         while not closing:
             root.update()
+            if closing:
+                break
             if restart and not closing:
                 restart = False
                 if audio:
@@ -375,6 +384,8 @@ async def app(a):
                     close()
             await asyncio.sleep(0.009)
     finally:
+        if guide:
+            guide.finish()
         if audio:
             audio.cancel()
             await asyncio.gather(audio, return_exceptions=True)

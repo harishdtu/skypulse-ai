@@ -3,7 +3,7 @@
 
 A person changes their mind while a model is still deciding where to click. Which command wins? SkyPulse keeps observing a Windows workspace during inference, invalidates superseded plans and checks the pixels again at dispatch. Every lab action passes a final revision, focus, identity, geometry and pixel check. A separate opt-in Windows smoke test targets a fresh Notepad document.
 
-**106 offline tests · 90/90 stale challenges handled per architecture · 330 verified action tasks per arm.** The new Windows replay measured 43.945 vs 43.467 ms median dispatch. Repeated synthetic clicks used 33.3% fewer requests. Human voice latency and Gemini inference remain unverified.
+**123 offline tests · 90/90 stale challenges handled per architecture · 330 verified action tasks per arm.** The new Windows replay measured 43.945 vs 43.467 ms median dispatch. Repeated synthetic clicks used 33.3% fewer requests. A complete ten-trial human timing run and live Gemini inference remain unverified.
 
 [Audit comparison](docs/REGRESSION_COMPARISON.md) · [Guided validation](docs/LIVE_VALIDATION.md) · [Submission](docs/SUBMISSION.md)
 
@@ -29,7 +29,7 @@ For the final launcher run `powershell -NoProfile -ExecutionPolicy Bypass -File 
 |Mode|Purpose|
 |---|---|
 |offline / smoke|Interactive lab or automated Windows sequence|
-|voice / human|Local PTT or ten guided voice trials after the model download below|
+|voice / human / human-fast|Local PTT or ten guided trials. Mock inference waits 2 s in human and 50 ms in human-fast. The armed request always waits 2 s unless interrupted.|
 |live / visual|Gemini interface or randomized leftmost button trial. Requires a key and -Budget. See [secure setup](docs/LIVE_VALIDATION.md)|
 |external|Approve one new Notepad document, click and type hello. Hold Escape to abort|
 |bench|Run A, B and E and regenerate benchmarks/audit|

@@ -135,7 +135,14 @@ async def app(a):
     if guide and not a.live:
         controls = row()
         begin_button = btn(controls, "Begin 10 trials", guide.start_trials)
+        bypass_button = btn(
+            controls,
+            "Continue without calibration",
+            lambda: guide.start_trials(bypass=True),
+            "#91510f",
+        )
         btn(controls, "Arm replacement", guide.arm)
+        cue = label(root, "MIC NOT READY", 12, "#63ead2")
     meter = label(root, "", 9, "#63ead2") if a.voice else None
     restart = False
     selected = a.mic
@@ -229,14 +236,17 @@ async def app(a):
                     state="disabled" if voice.busy or not e.done.is_set() else "normal"
                 )
                 if guide:
+                    cue.configure(
+                        text=voice.mic_cue(guide.can_press()),
+                        fg="#63ead2"
+                        if voice.recording or guide.can_press()
+                        else "#fac16c",
+                    )
+                    bypass_button.configure(
+                        state="normal" if guide.can_start(bypass=True) else "disabled"
+                    )
                     begin_button.configure(
-                        state="normal"
-                        if voice.practice
-                        and voice.practice_ok
-                        and not voice.busy
-                        and voice.state == "hold to talk"
-                        and e.enabled
-                        else "disabled",
+                        state="normal" if guide.can_start() else "disabled",
                         text="Resume trials" if guide.rows else "Begin 10 trials",
                     )
                 elif a.ptt:

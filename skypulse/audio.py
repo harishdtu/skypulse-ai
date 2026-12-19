@@ -135,6 +135,9 @@ class CaptureBuffer:
             raise self.error
 
 
+GUIDED_PREROLL_BLOCKS = 8  # 400 ms at 800 samples per 16 kHz block
+
+
 class Speech:
     def __init__(self, e):
         self.e = e
@@ -182,6 +185,15 @@ class Speech:
         self.buffer = None
         self.t = {}
         self.e.partial = ""
+
+    def mic_cue(self, allowed):
+        if self.state != "hold to talk":
+            return "MIC NOT READY"
+        if self.held:
+            return "SPEAK NOW" if self.recording else "STARTING - wait"
+        if self.busy:
+            return "Processing speech..."
+        return "MIC READY - hold to talk" if allowed else "Wait for the next prompt"
 
     def press(self):
         if self.busy or not self.e.enabled or self.state != "hold to talk":
@@ -257,6 +269,7 @@ class Speech:
             self.spoken = False
             self.recording = True
             self.pressed_at = None
+            self.t["preroll_ms"] = 50 * len(history)
             data = b"".join(history) + data
             history.clear()
         if self.rms > max(20, min(500, self.noise * 2.5)):
@@ -303,7 +316,9 @@ class Speech:
             raise FileNotFoundError(path)
         self.model_name = Path(path).name
         stt = await asyncio.to_thread(Vosk, path, self.grammar)
-        history: deque[bytes] = deque(maxlen=3)
+        history: deque[bytes] = deque(
+            maxlen=GUIDED_PREROLL_BLOCKS if self.grammar else 3
+        )
         self.stage = "device format"
         device = sd.default.device[0] if mic is None else mic
         sd.check_input_settings(

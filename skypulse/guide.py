@@ -58,17 +58,73 @@ class Guide:
                 "click the red button",
             ]
         self.armed = False
+        self.calibrations: list[dict] = []
 
-    def start_trials(self):
-        if (
-            not self.voice.practice
-            or not self.voice.practice_ok
-            or self.voice.busy
-            or self.voice.state != "hold to talk"
-            or not self.e.enabled
+    def can_start(self, *, bypass=False):
+        v = self.voice
+        if not (
+            self.guided
+            and v.practice
+            and self.e.enabled
+            and not v.busy
+            and v.state == "hold to talk"
+            and not v.problem
         ):
+            return False
+        if not bypass:
+            return v.practice_ok
+        return bool(
+            not v.practice_ok
+            and v.final_id
+            and v.final_id == v.uid
+            and v.final_version == self.e.version
+            and v.final_text
+            and "[unk]" not in v.final_text
+            and v.t.get("peak", 0) >= 20
+        )
+
+    def practice_message(self):
+        v = self.voice
+        expected = TASKS[0][0]
+        if v.busy:
+            reason = "Release after speaking" if v.held else "Processing..."
+        elif v.state != "hold to talk":
+            reason = "Waiting for microphone"
+        elif v.practice_ok:
+            reason = "Matched. Begin or resume trials."
+        elif v.problem:
+            reason = v.problem + " - check input and retry"
+        elif "final" not in v.t:
+            reason = "Hold and wait for SPEAK NOW"
+        elif not v.final_text or "[unk]" in v.final_text:
+            reason = "No clear transcription. Try again."
+        elif v.final_text == "the green button":
+            reason = "Missing first word: click. Wait for SPEAK NOW."
+        else:
+            reason = (
+                "Phrase differs. Retry or continue without calibration if available."
+            )
+        return (
+            f"Practice only   Expected: {expected}   Heard: {v.raw_final[:38] or '(none)'}"
+            + chr(10)
+            + reason
+        )
+
+    def start_trials(self, *, bypass=False):
+        if not self.can_start(bypass=bypass):
             return
         self.out.mkdir(exist_ok=True)
+        self.calibrations.append(
+            dict(
+                before_task=len(self.rows) + 1,
+                bypassed=bypass,
+                matched=self.voice.practice_ok,
+            )
+        )
+        (self.out / "calibration.json").write_text(
+            json.dumps(self.calibrations, indent=2)
+        )
+        self.voice.raw_final = ""
         self.last = self.voice.final_id
         self.voice.practice = False
         self.voice.final_text = ""
@@ -121,13 +177,7 @@ class Guide:
         if i >= len(self.tasks):
             return f"Finished {sum(r['passed'] for r in self.rows)}/{i} correct. Results in {self.out}"
         if self.voice.practice:
-            if self.voice.practice_ok and self.voice.state == "hold to talk":
-                return (
-                    "Practice recognized. Click Resume trials."
-                    if self.rows
-                    else "Practice recognized. Click Begin 10 trials."
-                )
-            return "PRACTICE (unscored) - hold and say: click the green button"
+            return self.practice_message()
         s, expected = self.tasks[i]
         if self.live and not self.sent and e.frame:
             self.sent = True
@@ -190,6 +240,9 @@ class Guide:
                     comparison.writeheader()
                     comparison.writerows(self.comparison)
             row = dict(
+                calibration_bypassed=self.calibrations[-1]["bypassed"]
+                if self.calibrations
+                else None,
                 clock=self.voice.clock_source,
                 utterance=self.voice.final_id,
                 revision=e.version,
@@ -220,6 +273,9 @@ class Guide:
             )
             self.rows.append(row)
             summary = {
+                "calibration_bypassed": any(c["bypassed"] for c in self.calibrations)
+                if self.calibrations
+                else None,
                 "observed_dispatches": sum(
                     r["intent_ms"] is not None for r in self.rows
                 ),

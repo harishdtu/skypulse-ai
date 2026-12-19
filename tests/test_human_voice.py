@@ -181,3 +181,91 @@ async def test_mic_failure_mid_trial(practice, monkeypatch):
     await v.safe()
     g.tick()
     assert g.rows[0]["status"] == "audio failure" and not g.rows[0]["passed"]
+
+
+def test_missing_first_word_explicit_bypass(practice):
+    g = practice
+    utter(g, "the green button")
+    g.voice.t["peak"] = 400
+    message = g.tick()
+    assert (
+        "Expected: click the green button" in message
+        and "Heard: the green button" in message
+    )
+    assert "Missing first word" in message
+    g.start_trials()
+    assert g.voice.practice and not g.out.exists()
+    assert g.can_start(bypass=True)
+    g.start_trials(bypass=True)
+    assert not g.voice.practice and not g.rows and g.e.seq == 0
+    assert json.loads((g.out / "calibration.json").read_text()) == [
+        dict(before_task=1, bypassed=True, matched=False)
+    ]
+
+
+async def test_bypass_keeps_all_scores_strict(practice):
+    g = practice
+    utter(g, "the green button")
+    g.voice.t["peak"] = 200
+    g.start_trials(bypass=True)
+    for i, (text, _) in enumerate(TASKS):
+        if i == 6:
+            g.arm()
+            await until(lambda: g.e.request)
+        utter(g, text if i else "the green button")
+        await asyncio.wait_for(g.e.done.wait(), 2)
+        g.tick()
+    summary = json.loads((g.out / "summary.json").read_text())
+    assert summary["calibration_bypassed"] and summary["trials"] == 10
+    assert not g.rows[0]["passed"] and not g.rows[0]["exact"]
+    assert summary["exact_rate"] == 0.9 and all(
+        r["calibration_bypassed"] for r in g.rows
+    )
+
+
+@pytest.mark.parametrize(
+    "text,peak,state",
+    [
+        ("", 500, "hold to talk"),
+        ("[unk]", 500, "hold to talk"),
+        ("green", 0, "hold to talk"),
+        ("green", 500, "disconnected"),
+    ],
+)
+def test_bypass_requires_signal_and_transcript(practice, text, peak, state):
+    utter(practice, text)
+    practice.voice.t["peak"] = peak
+    practice.voice.state = state
+    practice.start_trials(bypass=True)
+    assert practice.voice.practice and not practice.out.exists()
+
+
+def test_matched_calibration_metadata(practice):
+    start(practice)
+    assert not json.loads((practice.out / "calibration.json").read_text())[0][
+        "bypassed"
+    ]
+
+
+async def test_guided_preroll_and_cue(practice, monkeypatch):
+    from skypulse.audio import GUIDED_PREROLL_BLOCKS
+
+    v = practice.voice
+    h = deque(maxlen=GUIDED_PREROLL_BLOCKS)
+    chunks = []
+
+    class Decoder:
+        def push(self, data, finish):
+            chunks.append(data)
+            return "", False
+
+    decoder = Decoder()
+    for i in range(10):
+        await v.push_block(decoder, i * 0.05, bytes([i]), h)
+    monkeypatch.setattr("skypulse.audio.monotonic", lambda: 0.5)
+    assert "MIC READY" in v.mic_cue(True)
+    v.press()
+    assert "wait" in v.mic_cue(False)
+    await v.push_block(decoder, 0.5, b"x", h)
+    assert v.mic_cue(False) == "SPEAK NOW"
+    assert chunks == [bytes(range(2, 10)) + b"x"] and v.t["preroll_ms"] == 400 and not h

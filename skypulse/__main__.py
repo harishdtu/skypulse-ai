@@ -7,10 +7,11 @@ import secrets
 import tkinter as tk
 from pathlib import Path
 from time import monotonic
+from tkinter import ttk
 
 from PIL import Image, ImageTk
 
-from .audio import Speech
+from .audio import Speech, input_devices
 from .bench import percentile
 from .core import Engine
 from .device import Desktop
@@ -133,9 +134,28 @@ async def app(a):
         flip()
     if guide and not a.live:
         controls = row()
-        btn(controls, "Begin 10 trials", guide.start_trials)
+        begin_button = btn(controls, "Begin 10 trials", guide.start_trials)
         btn(controls, "Arm replacement", guide.arm)
     meter = label(root, "", 9, "#63ead2") if a.voice else None
+    restart = False
+    selected = a.mic
+    if a.voice:
+        devices = input_devices()
+        if selected not in devices.values():
+            devices[f"{selected} (unavailable)"] = selected
+        inputs = row()
+        picker = ttk.Combobox(inputs, values=list(devices), state="readonly", width=48)
+        picker.set(next(k for k, value in devices.items() if value == selected))
+        picker.pack(side="left")
+
+        def retry():
+            nonlocal restart, selected
+            if voice.busy or not e.done.is_set():
+                return
+            selected = devices[picker.get()]
+            restart = True
+
+        retry_button = btn(inputs, "Retry Microphone", retry)
     result = Path("benchmarks/audit/summary.json")
     if result.exists():
         data = json.loads(result.read_text())
@@ -168,6 +188,16 @@ async def app(a):
     try:
         while not closing:
             root.update()
+            if restart and not closing:
+                restart = False
+                if audio:
+                    audio.cancel()
+                    await asyncio.gather(audio, return_exceptions=True)
+                voice.reset_input()
+                if guide:
+                    voice.practice = True
+                    guide.last = voice.final_id
+                audio = asyncio.create_task(voice.safe(a.voice, selected, a.ptt))
             if d.dirty:
                 d.dirty = False
                 draw()
@@ -195,9 +225,27 @@ async def app(a):
                 photos["preview"] = thumb
             age = round((t - f.at) * 1000) if f else -1
             if meter:
+                retry_button.configure(
+                    state="disabled" if voice.busy or not e.done.is_set() else "normal"
+                )
+                if guide:
+                    begin_button.configure(
+                        state="normal"
+                        if voice.practice
+                        and voice.practice_ok
+                        and not voice.busy
+                        and voice.state == "hold to talk"
+                        and e.enabled
+                        else "disabled",
+                        text="Resume trials" if guide.rows else "Begin 10 trials",
+                    )
+                elif a.ptt:
+                    hold.configure(
+                        state="normal" if voice.state == "hold to talk" else "disabled"
+                    )
                 db = 20 * math.log10(max(1, voice.rms) / 32768)
                 meter.configure(
-                    text=f"{voice.device[:34]} | 16 kHz mono PCM16 | {db:.0f} dBFS {'#' * max(0, int((db + 80) / 5))} | peak {voice.last_peak} {'CLIP' if voice.t.get('clipped') else ''}"
+                    text=f"{voice.device[:34]} | 16 kHz mono PCM16 | {db:.0f} dBFS {'#' * max(0, int((db + 80) / 5))} | peak {int(voice.peak)} {'CLIP' if voice.t.get('clipped') else ''}"
                     + "\n"
                     + f"Final: {voice.raw_final[:52]}   {voice.problem}"
                 )

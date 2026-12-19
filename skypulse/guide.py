@@ -60,9 +60,15 @@ class Guide:
         self.armed = False
 
     def start_trials(self):
-        if not self.voice.practice or not self.voice.practice_ok or self.voice.busy:
+        if (
+            not self.voice.practice
+            or not self.voice.practice_ok
+            or self.voice.busy
+            or self.voice.state != "hold to talk"
+            or not self.e.enabled
+        ):
             return
-        self.out.mkdir()
+        self.out.mkdir(exist_ok=True)
         self.last = self.voice.final_id
         self.voice.practice = False
         self.voice.final_text = ""
@@ -115,8 +121,12 @@ class Guide:
         if i >= len(self.tasks):
             return f"Finished {sum(r['passed'] for r in self.rows)}/{i} correct. Results in {self.out}"
         if self.voice.practice:
-            if self.voice.practice_ok:
-                return "Practice recognized. Click Begin 10 trials."
+            if self.voice.practice_ok and self.voice.state == "hold to talk":
+                return (
+                    "Practice recognized. Click Resume trials."
+                    if self.rows
+                    else "Practice recognized. Click Begin 10 trials."
+                )
             return "PRACTICE (unscored) - hold and say: click the green button"
         s, expected = self.tasks[i]
         if self.live and not self.sent and e.frame:

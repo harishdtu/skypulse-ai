@@ -19,6 +19,8 @@ Expand-Archive .venv/indian-model.zip .venv
 powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-final.ps1 human -Mic 1 -Accent in
 ```
 
+**If the microphone fails**, inspect the PowerShell traceback. The dashboard identifies the failing stage. Select System default or a numbered input in the dropdown, then click Retry Microphone. Use a device supporting 16 kHz mono signed PCM16 (Realtek 1 on the tested machine). Wait for a valid audio block before Hold to talk becomes available. A retry clears calibration and preserves earlier scored rows. Recalibrate and click Resume trials. An idle overflow discards stale audio and continues. A gap during an utterance discards that command and requires a retry. No audio is saved.
+
 **Practice first.** Wait for the microphone to be ready, hold the button, say “click the green button”, then release. This practice step cannot dispatch actions and is excluded from measurements. Repeat until recognized. If the level stays flat while speaking, check hardware mute, Windows microphone permissions and the selected input. If CLIP appears, reduce gain. Try the other model if needed. Only click Begin 10 trials after the practice phrase matches.
 
 **Measured prompts** — say the first command again. Hold once per prompt, release after the last word and wait for the next prompt. On task seven click Arm replacement once and press Hold as soon as the request is active. If the two-second window expires the replacement will count as a failure. If the agent stops early, click Start to continue. Wait for Finished after task ten.

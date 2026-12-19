@@ -2,6 +2,8 @@ import asyncio
 import json
 import math
 import queue
+import sys
+import traceback
 from array import array
 from collections import deque
 from pathlib import Path
@@ -65,9 +67,80 @@ def levels(data):
     return rms, max(map(abs, samples)), sum(abs(x) >= 32767 for x in samples)
 
 
+def input_devices():
+    import sounddevice as sd
+
+    options: dict[str, int | None] = {"System default": None}
+    try:
+        for index, d in enumerate(sd.query_devices()):
+            if d["max_input_channels"]:
+                options[f"{index}  {d['name']}"] = index
+    except Exception:
+        traceback.print_exc()
+    return options
+
+
+class CaptureBuffer:
+    """Drop idle backlog. Never decode across a gap inside a command."""
+
+    def __init__(self, voice, loop):
+        self.voice = voice
+        self.loop = loop
+        self.ready = asyncio.Event()
+        self.q: queue.Queue = queue.Queue(32)
+        self.error: Exception | None = None
+        self.gaps = 0
+
+    def callback(self, data, frames, clock, status):
+        try:
+            if self.error:
+                return
+            if frames != 800 or len(data) != 1600:
+                raise ValueError(f"Invalid PCM16 block of {len(data)} bytes")
+            if status.input_overflow or self.q.full():
+                reason = (
+                    "PortAudio input overflow"
+                    if status.input_overflow
+                    else "microphone queue full"
+                )
+                self.voice.last_gap = reason
+                self.gaps += 1
+                if self.voice.busy or self.voice.v != -1:
+                    raise BufferError(reason + " during speech, command discarded")
+                while True:
+                    try:
+                        self.q.get_nowait()
+                    except queue.Empty:
+                        break
+            self.voice.clock_source = (
+                "ADC"
+                if 0 < clock.currentTime - clock.inputBufferAdcTime < 2
+                else "callback estimate"
+            )
+            self.q.put_nowait(
+                (
+                    adc_time(clock, monotonic()),
+                    bytes(data),
+                    self.voice.e.version,
+                    self.voice.e.enabled,
+                )
+            )
+        except Exception as exc:
+            self.error = exc
+        finally:
+            self.loop.call_soon_threadsafe(self.ready.set)
+
+    def check(self):
+        if self.error:
+            raise self.error
+
+
 class Speech:
     def __init__(self, e):
         self.e = e
+        self.stage = "startup"
+        self.last_gap = ""
+        self.buffer: CaptureBuffer | None = None
         self.held = False
         self.grammar: list[str] | None = None
         self.practice = False
@@ -94,6 +167,21 @@ class Speech:
         self.state = "off"
         self.v = -1
         self.t: dict[str, float] = {}
+
+    def reset_input(self):
+        self.practice_ok = False
+        self.state = "loading"
+        self.held = self.busy = self.recording = False
+        self.pressed_at = self.release_at = None
+        self.problem = self.raw_final = self.final_text = self.last_gap = ""
+        self.rms = self.peak = self.clips = 0.0
+        self.last_peak = 0
+        self.noise = 80.0
+        self.device = "loading"
+        self.v = -1
+        self.buffer = None
+        self.t = {}
+        self.e.partial = ""
 
     def press(self):
         if self.busy or not self.e.enabled or self.state != "hold to talk":
@@ -190,6 +278,8 @@ class Speech:
         self.t["audio_seconds"] = self.t.get("audio_seconds", 0) + (
             monotonic() - started
         )
+        if self.buffer:
+            self.buffer.check()
         if final:
             self.recording = self.busy = self.held = False
             if expired:
@@ -204,63 +294,55 @@ class Speech:
     async def stream(self, path, mic, ptt, probe=False):
         import sounddevice as sd
 
-        q: queue.Queue = queue.Queue(32)
-
-        loop = asyncio.get_running_loop()
-        ready = asyncio.Event()
-
-        def callback(data, frames, clock, status):
-            try:
-                self.clock_source = (
-                    "ADC"
-                    if 0 < clock.currentTime - clock.inputBufferAdcTime < 2
-                    else "callback estimate"
-                )
-                if status.input_overflow:
-                    raise queue.Full
-                q.put_nowait(
-                    (
-                        adc_time(clock, monotonic()),
-                        bytes(data),
-                        self.held,
-                        self.e.version,
-                        self.e.enabled,
-                    )
-                )
-            except (queue.Full, RuntimeError):
-                self.state = "audio overrun"
-            finally:
-                loop.call_soon_threadsafe(ready.set)
-
+        self.stage = "Vosk model/grammar"
         self.state = "loading"
-
+        self.buffer = buf = CaptureBuffer(self, asyncio.get_running_loop())
+        q, ready = buf.q, buf.ready
+        path = str(Path(path).resolve())
+        if not Path(path).is_dir():
+            raise FileNotFoundError(path)
         self.model_name = Path(path).name
         stt = await asyncio.to_thread(Vosk, path, self.grammar)
         history: deque[bytes] = deque(maxlen=3)
+        self.stage = "device format"
         device = sd.default.device[0] if mic is None else mic
         sd.check_input_settings(
             device=device, channels=1, dtype="int16", samplerate=16000
         )
         self.device = f"{device} {sd.query_devices(device)['name']}"
+        self.stage = "PortAudio open"
         with sd.RawInputStream(
             samplerate=16000,
             channels=1,
             dtype="int16",
             device=device,
             blocksize=800,
-            callback=callback,
+            callback=buf.callback,
         ):
-            self.state = "hold to talk" if ptt else "listening"
+            self.stage = "audio input"
+            gaps = 0
             active = False
             while True:
-                if self.state == "audio overrun":
-                    raise RuntimeError("overrun")
+                buf.check()
                 if q.empty():
                     ready.clear()
                     if q.empty():
-                        await asyncio.wait_for(ready.wait(), 2)
+                        try:
+                            await asyncio.wait_for(ready.wait(), 3)
+                        except TimeoutError as exc:
+                            raise TimeoutError(
+                                "no microphone blocks for 3 seconds"
+                            ) from exc
                     continue
-                at, data, held, v, enabled = q.get_nowait()
+                at, data, v, enabled = q.get_nowait()
+                if buf.gaps != gaps:
+                    history.clear()
+                    gaps = buf.gaps
+                    if gaps == 1:
+                        print(
+                            "Recovered idle audio gap:", self.last_gap, file=sys.stderr
+                        )
+                self.state = "hold to talk" if ptt else "listening"
                 if probe:
                     assert len(data) == 1600
                     await asyncio.to_thread(stt.feed, data, False)
@@ -298,6 +380,7 @@ class Speech:
                     self.t["audio_seconds"] = (
                         self.t.get("audio_seconds", 0.0) + monotonic() - started
                     )
+                    buf.check()
                     self.transcript(text, final)
                     active = not final
 
@@ -305,10 +388,12 @@ class Speech:
         try:
             await self.stream(*args)
         except Exception as exc:
+            traceback.print_exc()
+            self.practice_ok = False
             if self.busy and self.recording and self.v == self.e.version:
                 self.problem = "audio failure"
                 self.transcript("", True)
             self.held = self.busy = False
             if self.v == self.e.version:
                 self.e.pause()
-            self.state = f"{type(exc).__name__} • use text"
+            self.state = f"{self.stage}: {type(exc).__name__} {str(exc)[:46]} - Retry or use text"

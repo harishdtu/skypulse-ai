@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect, useSyncExternalStore } from "react";
+import { useState, useRef, useEffect, useSyncExternalStore, useId } from "react";
 import {
   Activity,
   ArrowUpRight,
@@ -105,6 +105,24 @@ const durations = (values: number[], percent: number) =>
         ],
       ) + " ms"
     : "—";
+
+function PulseMark() {
+  const gradientId = useId();
+  return (
+    <svg className="pulse-mark" viewBox="0 0 52 52" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="52" y2="52">
+          <stop stopColor="#9FFFE0" />
+          <stop offset=".55" stopColor="#72D7FF" />
+          <stop offset="1" stopColor="#BDA7FF" />
+        </linearGradient>
+      </defs>
+      <rect x="2.5" y="2.5" width="47" height="47" rx="15" fill="#091524" stroke={`url(#${gradientId})`} strokeOpacity=".48"/>
+      <path d="M9 27h9l5-12 6 23 5-11h9" stroke={`url(#${gradientId})`} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"/>
+      <circle cx="43" cy="27" r="2.3" fill="#A6FFE2"/>
+    </svg>
+  );
+}
 
 function Vista() {
   return (
@@ -307,11 +325,10 @@ export default function Home() {
       <header>
         <nav>
           <a className="brand" href="#">
-            <span>
-              <Activity size={24} />
-            </span>
-            SkyPulse <b>AI</b>
+            <span className="brand-glyph"><PulseMark /></span>
+            <span className="brand-word"><span className="brand-name">SkyPulse <b>AI</b></span></span>
           </a>
+          <span className="nav-edition">EXPERIMENTAL LAB <span className="edition-dot" /></span>
           <a href="#how" className="navlink">
             How it works
           </a>
@@ -334,16 +351,29 @@ export default function Home() {
         </nav>
       </header>
       <main>
-        <div className="title">
-          <div>
-            <h1>Agent playground</h1>
-            <p>
-              Give a command, change your mind, and watch the agent respond.
-            </p>
+        <div className="title hero">
+          <div className="hero-copy">
+            <div className="hero-kicker"><span className="kicker-line" /> THE NEXT GENERATION OF COMPUTER USE <span className="kicker-star">✳</span></div>
+            <h1>Agent <em>playground.</em></h1>
+            <p>Give an instruction. Change your mind. Watch the system adapt — safely, instantly, and in full view.</p>
+            <div className="hero-pills">
+              <span><ShieldCheck /> Revision-safe actions</span>
+              <span><Zap /> Interruptible inference</span>
+              <span><Activity /> Live telemetry</span>
+            </div>
+            <button className="hero-action" onClick={() => run("Click the green button")} disabled={stopped}>
+              Launch a demo <ArrowUpRight />
+            </button>
           </div>
-          <span className="tag">
-            <i /> Mock inference
-          </span>
+          <div className="hero-art" aria-hidden="true">
+            <div className="hero-ring hero-ring-outer" />
+            <div className="hero-ring hero-ring-middle" />
+            <div className="hero-ring hero-ring-inner" />
+            <div className="hero-core"><PulseMark /></div>
+            <div className="orbit-dot dot-one" /><div className="orbit-dot dot-two" />
+            <div className="hero-art-caption">OBSERVE <span>↗</span> DECIDE <span>↗</span> ACT</div>
+          </div>
+          <span className="tag"><i /> Mock inference</span>
         </div>
         <section className="guide" aria-label="Guided scenarios">
           <div className="tabs">
@@ -354,12 +384,16 @@ export default function Home() {
                 onClick={() => choose(i)}
               >
                 <item.icon />
+                <span className="tab-index" aria-hidden="true">0{i + 1}</span>
                 {item.name}
               </button>
             ))}
           </div>
           <div className="instruction">
-            <span>{s.detail}</span>
+            <div className="guide-copy">
+              <span className="guide-label">SCENARIO {String(scenario + 1).padStart(2, "0")} / 05</span>
+              <span>{s.detail}</span>
+            </div>
             <button
               disabled={stopped}
               onClick={() =>
@@ -396,7 +430,7 @@ export default function Home() {
                       <i />
                       <i />
                     </span>
-                    <span>Workspace</span>
+                    <span className="workspace-name"><PanelTop /> Workspace</span>
                     <span>Page {String(page).padStart(2, "0")}</span>
                   </div>
                   <div className="work">
@@ -674,7 +708,7 @@ export default function Home() {
           </p>
         </section>
         <section id="how">
-          <h2>How it works</h2>
+          <div className="how-header"><span className="section-eyebrow">THE ARCHITECTURE</span><h2>Designed to <em>stay in control.</em></h2><p>Three simple principles power the whole experience.</p></div>
           <div className="how">
             {[
               [
@@ -724,7 +758,7 @@ export default function Home() {
           </details>
         </section>
         <footer>
-          SkyPulse AI · Harish Vasamsetti <a href={repo}>Source code ↗</a>
+          <span><PulseMark /> SkyPulse AI <span className="footer-separator">/</span> Built by Harish Vasamsetti</span> <a href={repo}>Explore source <ArrowUpRight /></a>
         </footer>
       </main>
     </>

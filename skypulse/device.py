@@ -1,5 +1,6 @@
 import asyncio
 import ctypes as c
+from ctypes import wintypes
 
 from PIL import ImageGrab
 
@@ -52,6 +53,8 @@ class Desktop(Replay):
         self.h = c.c_void_p(canvas.winfo_id())
         self.user = c.windll.user32
         ptr = c.c_void_p
+        self.user.GetAncestor.restype = ptr
+        self.user.GetForegroundWindow.restype = ptr
         word = c.c_ssize_t
         proc = c.WINFUNCTYPE(word, ptr, c.c_uint, c.c_size_t, word)
         self.user.CallWindowProcW.argtypes = [ptr, ptr, c.c_uint, c.c_size_t, word]
@@ -83,23 +86,36 @@ class Desktop(Replay):
     def identity(self):
         root = self.user.GetAncestor(self.h, 2)
         if (
-            not root
+            not self.canvas.winfo_viewable()
+            or not root
             or not self.user.IsWindow(self.h)
             or self.user.GetForegroundWindow() != root
             or self.canvas.winfo_id() != self.h.value
         ):
             raise PermissionError
+        rect = wintypes.RECT()
+        dpi = self.user.GetDpiForWindow(self.h)
+        if (
+            not dpi
+            or not self.user.GetClientRect(self.h, c.byref(rect))
+            or (rect.right, rect.bottom) != (W, H)
+            or (self.canvas.winfo_width(), self.canvas.winfo_height()) != (W, H)
+        ):
+            raise PermissionError
         return (
             root,
             self.h.value,
-            self.user.GetDpiForWindow(self.h),
+            dpi,
             self.canvas.winfo_width(),
             self.canvas.winfo_height(),
             self.origin(),
         )
 
     def origin(self):
-        return self.canvas.winfo_rootx(), self.canvas.winfo_rooty()
+        origin = wintypes.POINT()
+        if not self.user.ClientToScreen(self.h, c.byref(origin)):
+            raise PermissionError
+        return origin.x, origin.y
 
     async def grab(self):
         x, y = self.origin()

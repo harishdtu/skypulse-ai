@@ -63,7 +63,13 @@ try {
 }
 ```
 
-The guide randomly chooses a layout and asks for the leftmost control without naming a color. A fresh process has an empty cache and no deterministic route for this instruction. Wait for Finished, inspect the actual leftmost button and Last, then close. Verify source gemini-text, correct outcome, calls and response counts, first output, dispatch, verified time and usage where provided. A missing key, quota error, rejection, timeout or absent dispatch is not a pass. No mock fallback. A retry also requires budget. The separate live mode accepts typed commands with an explicit budget.
+Keep SkyPulse foreground with the entire workspace visible. **Ready** requires matching screen pixels across at least 250 ms with stable native client bounds, DPI, position and window identity. If blocked, uncover the panel and click the title bar. Initialization has no trial deadline. Click **Begin visual test** once. Leave the window untouched until Finished. Check the leftmost control against Last.
+
+The guide randomizes the layout and asks for the leftmost button without giving its color. It captures a new image after commitment even when the pixels are identical. The visual route skips local planning and answer reuse. Only budget 1 is accepted. No retries or mock fallback. Dispatch requires a parsed Gemini click matching both the original leftmost target and current hit test. Success also requires a Windows receipt and a matching post-action capture.
+
+Inspect summary.json under visual or the single rows.json entry. requests counts attempted HTTP posts, http_responses counts returned headers and parsed_responses counts valid actions. A post alone cannot prove provider receipt or billing. http_status may be null. first_output_ms and inference_ms start at inference including JPEG encoding. intent_ms and verified_ms start at instruction commitment. Missing events stay null. Check expected_target, proposed_target, actual_target, action_source, passed and failure. Only provider-reported usage can establish token totals. Keep raw traces private.
+
+The original failed run stopped at the pre-inference pixel comparison about 51 ms after commitment. No screenshot was retained. A separate 120 DPI probe reproduced three mismatched startup frames before the fourth matched with unchanged window geometry. The readiness gate preserves exact pixel checks.
 
 The adapter targets the [stable multimodal model](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite), [v1beta streaming endpoint](https://ai.google.dev/api/generate-content) and [structured output](https://ai.google.dev/gemini-api/docs/structured-output). It sends x-goog-api-key, inline JPEG and text, requests SSE and validates completed JSON. Transport fixtures cannot confirm project access or actual provider acceptance.
 

@@ -21,7 +21,11 @@ from .providers import Gemini, Mock
 
 
 async def app(a):
-    ctypes.windll.user32.SetProcessDPIAware()
+    user = ctypes.windll.user32
+    if not hasattr(
+        user, "SetProcessDpiAwarenessContext"
+    ) or not user.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+        user.SetProcessDPIAware()
     root = tk.Tk()
     root.title("SkyPulse   /   Windows agent lab")
     root.configure(bg="#091322", padx=16, pady=12)
@@ -136,6 +140,9 @@ async def app(a):
     metrics = label(root, "", 9, "#99baff")
     guide = Guide(e, voice, a.live, calibrate=True) if a.guide else None
     prompt = label(root, "", 11, "#63ead2") if guide else None
+    if guide and a.live:
+        visual_button = btn(row(), "Begin visual test", guide.begin_visual)
+        visual_button.configure(state="disabled")
     if guide and a.live and secrets.randbits(1):
         flip()
     if guide and not a.live:
@@ -277,6 +284,10 @@ async def app(a):
                         else "disabled"
                     )
                 prompt.configure(text=guide.tick())
+                if a.live:
+                    visual_button.configure(
+                        state="normal" if guide.ready else "disabled"
+                    )
             stages = e.metrics()
             metrics.configure(
                 text=f"Lab  |  {'ENABLED' if e.enabled else 'STOPPED'}  |  suppressed {e.count['suppressed']}  |  P50/P95 {percentile(e.samples, 0.5)} / {percentile(e.samples, 0.95)} ms"
@@ -414,6 +425,8 @@ if __name__ == "__main__":
         p.error(
             "record only a fresh mock smoke run without audio, output smoke-audit.webp"
         )
+    if args.live and args.guide and args.budget != 1:
+        p.error("visual requires exactly --budget 1")
     if args.live and args.budget <= 0:
         p.error("live requires positive --budget")
     if args.smoke and (args.live or not args.execute):

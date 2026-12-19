@@ -28,7 +28,15 @@ class Stream:
     async def __aexit__(self, *exc):
         pass
 
-    def post(self, url, json, headers):
+    def post(self, url, json, headers, allow_redirects):
+        assert not allow_redirects and "offline" not in url
+        assert (
+            "/v1beta/models/gemini-3.1-flash-lite:streamGenerateContent?alt=sse" in url
+        )
+        cfg = json["generationConfig"]
+        assert cfg["responseMimeType"] == "application/json"
+        assert cfg["responseJsonSchema"]["additionalProperties"] is False
+        assert json["contents"][0]["parts"][1]["inlineData"]["mimeType"] == "image/jpeg"
         assert "streamGenerateContent" in url
         assert headers["x-goog-api-key"] == "offline"
         assert json["contents"][0]["parts"][1]["inlineData"]["data"].startswith("/9j")

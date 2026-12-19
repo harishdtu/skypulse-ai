@@ -9,7 +9,7 @@ from time import monotonic as now
 from PIL.Image import Image
 
 from .lab import H, W, point
-from .providers import Action, Busy, Provider, check, local
+from .providers import Action, Busy, Gemini, Provider, check, local
 
 
 @dataclass(frozen=True)
@@ -107,6 +107,9 @@ class Engine:
         self.samples: deque[float] = deque(maxlen=100)
         self.cache: tuple | None = None
         self.closed = False
+        self.visual_frame: Frame | None = None
+        self.visual_target = ""
+        self.proposed_target = ""
         self.capture_lock = asyncio.Lock()
 
     def metrics(self):
@@ -305,7 +308,11 @@ class Engine:
             except json.JSONDecodeError as exc:
                 raise ValueError from exc
             except (Busy, TimeoutError, ConnectionError):
-                if attempt:
+                if (
+                    attempt
+                    or self.visual_frame is not None
+                    or getattr(self.provider, "left", 1) <= 0
+                ):
                     raise
                 self.request = None
                 await asyncio.sleep(max(0.01, self.interval * 2))
@@ -333,18 +340,34 @@ class Engine:
         for step in parts:
             for attempt in range(2):
                 f = self.frame
-                if self.serial or not f or now() - f.at > 0.25:
+                visual = self.visual_frame
+                if (
+                    visual
+                    or isinstance(self.provider, Gemini)
+                    or self.serial
+                    or not f
+                    or now() - f.at > 0.25
+                ):
                     f = await self.observe()
                 elif hasattr(self.d, "canvas") and f.digest != fingerprint(
                     self.d.lab.render()
                 ):
                     f = await self.observe()
+                if visual and (
+                    f.at < self.times["commit"]
+                    or now() - f.at > 0.25
+                    or f.id <= visual.id
+                    or (f.digest, f.origin, f.identity)
+                    != (visual.digest, visual.origin, visual.identity)
+                ):
+                    raise Rejected("workspace changed before inference")
                 self.times["frame"] = f.at
                 self.status = "planning"
-                a = None if self.serial else local(step)
+                a = None if visual or self.serial else local(step)
                 key = (step, f.digest, f.origin, f.identity)
                 if (
-                    not self.serial
+                    not visual
+                    and not self.serial
                     and a is None
                     and self.cache
                     and self.cache[0] == key
@@ -362,6 +385,10 @@ class Engine:
                 if v != self.version:
                     self.count["stale"] += 1
                     return
+                if visual:
+                    self.proposed_target = a.arg if a.kind == "click" else ""
+                    if a.kind != "click" or a.arg != self.visual_target:
+                        raise Rejected("unexpected visual action")
                 self.mark("proposal")
                 self.status = "queued action"
                 await asyncio.sleep(0)
@@ -374,6 +401,7 @@ class Engine:
                         self.count["stale"] += 1
                     if (
                         str(e) == "changed"
+                        and not visual
                         and not attempt
                         and self.enabled
                         and v == self.version
@@ -412,9 +440,22 @@ class Engine:
                 async with asyncio.timeout(0.75):
                     while not verify():
                         await asyncio.sleep(0.005)
-                    await self.observe()
+                    after = await self.observe()
+                    while visual:
+                        if (
+                            after.identity != f.identity
+                            or after.origin != f.origin
+                            or not verify()
+                            or v != self.version
+                            or not self.enabled
+                        ):
+                            raise Rejected("verification changed")
+                        if after.digest == fingerprint(self.d.lab.render()):
+                            break
+                        await asyncio.sleep(0.01)
+                        after = await self.observe()
                 self.mark("verified")
-                if a.kind == "click" and not self.serial:
+                if a.kind == "click" and not self.serial and not visual:
                     self.cache = (key, a, now())
                 if self.times["dispatch"] == self.times["first_dispatch"]:
                     self.samples.append(

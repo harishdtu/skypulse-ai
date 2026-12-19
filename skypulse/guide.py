@@ -8,7 +8,8 @@ from time import monotonic, time_ns
 
 from .audio import normalize
 from .bench import percentile
-from .providers import Mock
+from .core import fingerprint
+from .providers import Gemini, Mock
 
 NOVEL = "click the leftmost button"
 TASKS = [
@@ -75,6 +76,9 @@ class Guide:
         self.rows: list[dict] = []
         self.out = Path("live-" + str(time_ns()))
         self.sent = False
+        self.stable = None
+        self.ready = False
+        self.visual_version = 0
         self.last = 0
         self.base = e.d.received
         self.offset = e.d.lab.offset
@@ -97,6 +101,12 @@ class Guide:
         self.armed = False
         self.close_warning = False
         self.config: dict[str, object] = {"provider": "Gemini" if live else "mock"}
+        if live:
+            if not isinstance(e.provider, Gemini) or e.provider.left != 1 or e.dry:
+                raise ValueError(
+                    "Visual guide requires one Gemini request and OS input"
+                )
+            self.config.update(model=e.provider.model, budget=1)
         if not live:
             delay = e.provider.delay
             self.config.update(
@@ -193,6 +203,8 @@ class Guide:
         return self.e.done.is_set()
 
     def request_close(self):
+        if self.live and self.sent and self.e.done.is_set():
+            self.tick()
         if self.guided and self.calibrations:
             if not self.voice.practice:
                 self.tick()
@@ -202,6 +214,10 @@ class Guide:
         return True
 
     def finish(self):
+        if self.live and self.sent and not self.rows:
+            if not self.e.done.is_set():
+                self.e.pause()
+            self.tick()
         if self.guided and not self.voice.practice:
             self.tick()
         self.checkpoint()
@@ -241,24 +257,75 @@ class Guide:
             if isinstance(self.e.provider, VoiceMock):
                 self.e.provider.arm(self.e)
 
+    def visual_readiness(self):
+        e = self.e
+        f = e.frame
+        self.ready = False
+        if self.sent or not e.enabled or not f or not 0 <= monotonic() - f.at <= 0.25:
+            self.stable = None
+            return (
+                "Click Start if paused. Keep SkyPulse foreground and fully on screen."
+            )
+        try:
+            same = e.identity() == f.identity
+        except (PermissionError, OSError):
+            same = False
+        if not same or f.digest != fingerprint(e.d.lab.render()):
+            self.stable = None
+            return (
+                "Waiting for repaint. Uncover the entire workspace and keep it still."
+            )
+        key = (
+            f.digest,
+            f.origin,
+            f.identity,
+            e.count["capture_errors"],
+            e.count["frames"] - e.count["identical"],
+        )
+        if self.stable is None or self.stable[0] != key:
+            self.stable = (key, f.at)
+        if f.at - self.stable[1] < 0.25:
+            return "Checking stable foreground capture..."
+        self.ready = True
+        return "Ready - Begin visual test sends one workspace image to Gemini."
+
+    def begin_visual(self):
+        if not self.live or self.sent:
+            return
+        self.visual_readiness()
+        if not self.ready:
+            return
+        e = self.e
+        self.base = e.d.received
+        e.visual_frame = e.frame
+        boxes = e.d.lab.boxes()
+        e.visual_target = min(boxes, key=lambda n: boxes[n][0])
+        self.sent = True
+        self.ready = False
+        e.submit(NOVEL)
+        self.visual_version = e.version
+
     def tick(self):
         e = self.e
         i = len(self.rows)
         if i >= len(self.tasks):
+            if self.live and self.rows[0]["failure"]:
+                return f"Finished 0/1. {self.rows[0]['failure']}  {self.out}"
             return f"Finished {sum(r['passed'] for r in self.rows)}/{i} correct. Results in {self.out}"
         if self.voice.practice:
             return self.practice_message()
         s, expected = self.tasks[i]
-        if self.live and not self.sent and e.frame:
-            self.sent = True
-            e.submit(s)
+        if self.live and not self.sent:
+            return self.visual_readiness()
         finished = self.sent if self.live else self.voice.final_id > self.last
         if (
             finished
             and e.done.is_set()
             and (self.live or self.voice.final_id == self.voice.uid)
         ):
-            if s == NOVEL:
+            if self.live:
+                expected = [e.visual_target]
+            elif s == NOVEL:
                 expected = [min(e.d.lab.boxes(), key=lambda n: e.d.lab.boxes()[n][0])]
             status = (
                 "complete" if expected else ("stopped" if s == "stop" else "clarify")
@@ -268,6 +335,16 @@ class Guide:
                 and e.d.received - self.base == len(expected)
                 and (not expected or e.d.lab.history[-len(expected) :] == expected)
             )
+            if self.live:
+                api = e.provider
+                passed &= (
+                    api.requests == api.responses == e.count["responses"] == 1
+                    and api.http_status == 200
+                    and self.visual_version == e.version
+                    and "verified" in e.times
+                    and "dispatch" in e.times
+                    and e.proposed_target == expected[0]
+                )
             if not self.live:
                 passed &= (
                     self.voice.final_version == e.version
@@ -322,6 +399,25 @@ class Guide:
                     failure = f"expected {status}, got {e.status}"
                 else:
                     failure = "receipt, revision or verification mismatch"
+            if self.live and not passed:
+                code = api.http_status
+                if code and code != 200:
+                    reason = {
+                        400: "check request schema",
+                        401: "check authentication",
+                        403: "check project access",
+                        404: "check model availability",
+                        429: "check quota",
+                    }.get(code, "provider error")
+                    failure = f"HTTP {code} - {reason}"
+                elif e.status in ("PermissionError", "window", "changed", "obscured"):
+                    failure = "Keep the workspace visible, foreground and unchanged."
+                elif e.status == "TimeoutError":
+                    failure = (
+                        "Verification timed out"
+                        if "posted" in t
+                        else "Gemini timed out"
+                    )
             if self.guided:
                 self.comparison.append(
                     dict(
@@ -370,6 +466,23 @@ class Guide:
                 usage=dict(e.count),
                 stages=e.metrics(),
             )
+            if self.live:
+                row.update(
+                    model=api.model,
+                    requests=api.requests,
+                    http_responses=api.responses,
+                    http_status=api.http_status,
+                    parsed_responses=e.count["responses"],
+                    expected_target=expected[0],
+                    proposed_target=e.proposed_target or None,
+                    actual_target=e.d.lab.history[-1]
+                    if receipts and e.d.lab.history
+                    else None,
+                    action_source="Gemini" if "dispatch" in t else None,
+                    first_output_ms=latency(t, "inference", "first"),
+                    inference_ms=latency(t, "inference", "response"),
+                    actions=e.d.lab.history[-receipts:] if receipts else [],
+                )
             self.rows.append(row)
             ordinary = [
                 r["end_ms"]
@@ -400,6 +513,8 @@ class Guide:
                 if self.live
                 else sum(r["exact"] for r in self.rows) / len(self.rows),
             }
+            if self.live:
+                summary["visual"] = row
             for field in (
                 "onset_ms",
                 "end_ms",

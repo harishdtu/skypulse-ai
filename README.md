@@ -70,6 +70,8 @@ Hold **Hold to talk**, say “click the green button” and release. For hands-f
 
 ### Optional Gemini
 
+For the [one-request visual check](docs/LIVE_VALIDATION.md), keep the Windows lab focused and unobstructed. Wait for **Ready**, then click **Begin visual test** once. The guide checks a fresh screenshot after commitment and rejects a changed layout or wrong target before input. The public browser demo uses mock inference.
+
 Set `GEMINI_API_KEY` in the process environment through your secret manager. No .env file is loaded. With explicit authorization to incur provider charges and transmit the synthetic panel and instruction, use `.\.venv\Scripts\python -m skypulse --live --budget N --quality 80 --trace` replacing N with a positive integer. Default budget is zero. Add `--execute` only for controlled input. Each attempt, including a retry, consumes one slot. Dry run can still spend API credits. No live API requests were made for this submission.
 
 The [Gemini 3.1 Flash-Lite model](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) accepts images and text. The adapter consumes [streamGenerateContent](https://ai.google.dev/api/generate-content) SSE and validates complete JSON. Availability and real latency remain unverified. Only user-initiated steps, changes invalidating an active step and bounded retries trigger calls. Confirmed local commands bypass inference. Usage counters are meaningful only when returned by the provider. No pricing assumption is used.

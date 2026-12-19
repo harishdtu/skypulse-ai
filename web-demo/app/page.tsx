@@ -325,7 +325,7 @@ export default function Home() {
         <nav>
           <a className="brand" href="#">
             <span className="brand-glyph"><PulseMark /></span>
-            <span className="brand-word">SkyPulse <b>AI</b><small>INTELLIGENT SYSTEMS</small></span>
+            <span className="brand-word"><span className="brand-name">SkyPulse <b>AI</b></span><small>INTELLIGENT SYSTEMS</small></span>
           </a>
           <span className="nav-edition">EXPERIMENTAL LAB <span className="edition-dot" /></span>
           <a href="#how" className="navlink">
@@ -360,7 +360,7 @@ export default function Home() {
               <span><Zap /> Interruptible inference</span>
               <span><Activity /> Live telemetry</span>
             </div>
-            <button className="hero-action" onClick={() => run("Click the green button")} disabled={stopped}>
+            <button className="hero-action" onClick={() => { run("Click the green button"); document.getElementById("playground")?.scrollIntoView({ block: "start" }); }} disabled={stopped}>
               Launch a demo <ArrowUpRight />
             </button>
           </div>
@@ -408,7 +408,7 @@ export default function Home() {
             </button>
           </div>
         </section>
-        <div className="grid">
+        <div className="grid" id="playground">
           <div className="left">
             <section className="desktop card" aria-label="Virtual desktop">
               <div className="bar">

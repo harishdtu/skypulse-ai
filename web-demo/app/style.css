@@ -140,7 +140,7 @@ nav a {
 .brand b {
   color: var(--accent);
 }
-.brand span {
+.brand > .brand-glyph {
   background: linear-gradient(135deg, #526af3, #7f61e0);
   display: grid;
   place-items: center;

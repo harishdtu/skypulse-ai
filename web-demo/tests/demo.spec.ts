@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
   await page.goto("./");
   await expect(
-    page.getByRole("heading", { name: "Agent playground" }),
+    page.getByRole("heading", { name: "Agent playground." }),
   ).toBeVisible();
   await expect(page.getByText(/Web Speech/).first()).toBeVisible();
   await expect(
@@ -138,4 +138,17 @@ test("browser denies microphone permission without granting access", async ({
     await page.mouse.up();
   }
   await expect(page.getByTestId("last")).toHaveText("None yet");
+});
+
+test("compact desktop and intact wordmark", async ({ page }) => {
+ await page.setViewportSize({width:1366,height:768});
+ const brand=page.locator(".brand-word");
+ const header=await page.locator("header").boundingBox();
+ const word=await brand.boundingBox();
+ const desktop=await page.locator(".desktop").boundingBox();
+ expect(word!.y+word!.height).toBeLessThanOrEqual(header!.y+header!.height);
+ expect(desktop!.y).toBeLessThan(450);
+ expect(await brand.evaluate(e=>getComputedStyle(e).backgroundImage)).toBe("none");
+ await page.setViewportSize({width:390,height:844});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

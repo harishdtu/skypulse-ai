@@ -1,6 +1,8 @@
 # SkyPulse AI
 **Real-time interruptible computer-use agent** · Harish Vasamsetti · Delhi Technological University
 
+[Architecture](ARCHITECTURE.md) · [Benchmarks](BENCHMARKS.md) · [Challenges and solutions (Word)](Harish_Vasamsetti_SkyPulse_Challenges_and_Solutions.docx) · [Two-minute script](docs/DEMO_SCRIPT.md)
+
 **[Open the interactive demo](https://harishdtu.github.io/skypulse-ai/)** · [Browser implementation and tests](web-demo/README.md) · No installation or API key required.
 
 In Chrome, hold **Hold to talk**, allow microphone access and say “Click the green button.” Release to finish. If the permission prompt interrupts the first attempt, press again. You can also type commands or choose **All 10 commands**.

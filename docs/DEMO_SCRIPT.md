@@ -6,21 +6,25 @@ Use a quiet room, close private windows, turn notifications off, check microphon
 powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-final.ps1 voice
 ```
 
-Wait for “hold to talk”. Open docs/BENCHMARK_REPORT.md in a second clean window. On Windows 11 open Snipping Tool, select Record and New, outline only the prepared demo area, enable the microphone with consent and start. Keep the report behind the app until the actions finish. Use separate clearly labeled clips when switching providers. Keep all key prompts and terminal history off camera.
+## Recording plan · 02:00
 
+Wait for Hold to talk. Pre-open BENCHMARKS.md and the public sandbox in clean windows. Prepare “actually click green instead” on the clipboard. In Windows Snipping Tool select Record, frame the demo area and enable narration. Keep secrets and private traces off screen. Use the existing published evidence for Gemini. No new request is needed.
 
-Use the published Gemini result for the evidence segment. Keep the recording offline and label the report as a previous run.
+Record twelve ten-second segments. Start each line at its cue, pause for the visible result and hold the frame until the next cut. Only hold the talk button for the quoted commands in the second segment. Trim the exported video to exactly 02:00 and check the duration before sharing.
 
-|Seconds|Exact narration|Operation and evidence|
+|Time|Screen action|Spoken narration|
 |---|---|---|
-|0–10|“I’m Harish Vasamsetti. A screen can change while a model thinks. SkyPulse checks whether a planned action is still wanted and still valid.”|Show target, status, revision and moving frame count.|
-|10–30|“This is my microphone, local streaming recognition and the mock visual provider.”|Hold and say “Click the green button”. Release, wait for Green, then hold and say “Scroll down”. Show Target visible.|
-|30–45|“The frame counter keeps moving while inference runs. Simple commands like scrolling skip the model. A visual click needs a target from the screen.”|Show frame count, calls and dispatch history in mock mode.|
-|45–65|“The first request is pending. Watch the revision change when I replace it. A late answer cannot authorize the old click.”|Prepare “actually click green instead” on clipboard. Submit “click blue”, immediately Ctrl+A, Ctrl+V and Enter in the entry. Show cancelled and the new dispatch. For rehearsal use the module with --execute --delay 2.|
-|65–80|“Now I am moving the target during inference. The old pixels no longer match, so the agent rejects the proposal and plans again.”|Run “click blue” and immediately press Swap layout. Show stale count and moved Blue. Press Escape.|
-|80–105|“Both offline architectures took about 44 milliseconds to dispatch. The optimized version saved 60 of 690 calls. Separately, all ten human voice tasks passed with mock inference. Seven ordinary commands had a median of 203 milliseconds from speech end to dispatch.”|Show the paired replay table and human results, then open the published visual evidence.|
-|105–120|“In one prior live Gemini trial, a screenshot and text prompt led to a verified Next click in 2.89 seconds. Inference took 2.77 seconds. Integrated voice-to-Gemini remains unmeasured.”|Show the prior result, single-trial label and repository URL.|
+|00:00–00:10|Show the native Windows lab with the mock badge and moving frame counter.|I’m Harish Vasamsetti from Delhi Technological University. What happens when you change your mind while a computer agent is still thinking?|
+|00:10–00:20|Hold, speak, release and wait for Green. Repeat for scrolling.|This is local Vosk with mock inference. “Click the green button.” “Scroll down.”|
+|00:20–00:30|Point to Last, the scroll result, calls and frame count.|The screen keeps updating while I speak. Scrolling takes the local route. A visual click needs a target from the screen.|
+|00:30–00:40|Type click blue. Press Enter, then immediately Ctrl+A, Ctrl+V and Enter before the one-second delay ends.|Watch the revision number. I’m replacing Blue with Green while the first request is pending.|
+|00:40–00:50|Show the cancellation counter and latest receipt. Prepare click blue again.|Green received the click. Replacing an instruction cancels pending work. A late answer also has to pass a revision check.|
+|00:50–01:00|Submit click blue and immediately press Swap layout. Show the stale counter and new Blue location.|Now I’ll move the target. The pixels changed, so SkyPulse discards the old proposal and checks the new layout.|
+|01:00–01:10|Show the resulting click, then press Escape. Show stopped status.|Before dispatch, the agent checks focus, geometry and the target. Escape stops pending work. Windows may still deliver input already posted.|
+|01:10–01:20|Show the replay table in BENCHMARKS.md. Highlight attempts and P95.|Across 450 offline scenarios per arm, the optimized version saved 60 model calls. The improvement in tail latency was modest.|
+|01:20–01:30|Show Human speech with mock inference. Point to the seven ordinary tasks.|All ten guided human tasks passed with mock inference. Seven ordinary actions had a median speech-end latency of 203 milliseconds.|
+|01:30–01:40|Show Live Gemini visual grounding. Highlight the previous result and Next receipt.|Here’s a separate recorded result. Gemini received a screenshot and text asking for the leftmost button. Windows confirmed the Next click.|
+|01:40–01:50|Point to inference and verified completion. Keep the sample size visible.|Verification took 2.89 seconds, including 2.77 seconds of inference. That’s one visual trial. Integrated voice-to-Gemini latency remains unmeasured.|
+|01:50–02:00|Show the public sandbox and repository link. Hold the final frame to 02:00.|Try Interrupt in the browser sandbox. It uses simulated inference. The repository includes the Windows implementation, tests and measured results. Thank you.|
 
-Review audio, the actual action results and any failed attempts. Never substitute rehearsed claims for the observed outcome. Save the MP4 outside Git and verify the shared link signed out. For microphone problems check Windows permissions and -Mic. For PermissionError refocus the lab. For an obscured frame move other windows away.
-
-The [silent audit clip](../smoke-audit.webp) was captured with `python -m skypulse --execute --smoke --record-smoke --delay 1`. This command requires the output path to be unused. Use a clean temporary working directory with the editable package installed.
+Review the actual outcomes before using each line. Retake a missed interruption locally. Save the MP4 outside Git, review audio and privacy, and check the sharing link signed out.
